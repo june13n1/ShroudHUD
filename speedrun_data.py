@@ -43,18 +43,18 @@ def evaluate_xp_delta(char_level: int, area_level: int) -> tuple:
     if diff <= -3:
         return (
             "UNDER",
-            f"⚠️ {diff} Lv GERİDESİN (Alan Lv {area_level})",
+            f"⚠️ {diff} Lv (Alan {area_level})",
             f"Alan senden {abs(diff)} seviye yüksek! XP cezası/ölüm riski: Yol üstündeki Mavi (Magic) paketleri temizle.",
         )
     if diff >= 4:
         return (
             "OVER",
-            f"🏃 +{diff} Lv ÖNDESİN (Alan Lv {area_level})",
+            f"🏃 +{diff} Lv (Alan {area_level})",
             f"Alandan {diff} seviye yükseksin! Yaratık kesme — Shroud + koşu ile direkt çıkışa/boss'a fırlat!",
         )
     return (
         "IDEAL",
-        f"🟢 İDEAL TEMPO (Lv {char_level} / Alan {area_level})",
+        f"🟢 İDEAL ({char_level}/{area_level})",
         "Tam speedrun temposundasın: Beyaz mobları atla, sadece Mavi paketleri + Supply Cache'leri al.",
     )
 

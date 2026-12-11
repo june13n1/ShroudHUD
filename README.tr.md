@@ -17,6 +17,21 @@ Sol menüden sınıfını değiştirdiğin saniye **`F9` Dinamik Vendor Regex**,
 
 ---
 
+## 📸 Uygulama İçi Gerçek Ekran Görüntüleri
+
+<div align="center">
+
+### Kompakt Oyun İçi Köşe HUD (Boss Modu + Canlı `Ctrl + C` Fractured Craft Uyarısı)
+<img src="assets/screenshot_hud_boss.png" alt="ShroudHUD Canlı Oyun İçi Boss Modu HUD" width="540" />
+
+| Canlı Speedrun Kontrol Merkezi & Act 1–6 Rotası | `Ctrl + C` Eşya Analizörü & Tek Tık Loot Filter |
+| :---: | :---: |
+| ![Ana Pencere](assets/screenshot_main.png) | ![Eşya Analizi ve Loot Filter](assets/screenshot_analyzer.png) |
+
+</div>
+
+---
+
 ## ✨ Özellikler
 
 - **⚡ Canlı `Client.txt` Bölge & Seviye Takibi:** Steam ve Standalone `Client.txt` dosyasını otomatik bulur; girdiğin her haritada ne yapman gerektiğini, yön ipucunu, Act split sürelerini ve ölüm günlüğünü anlık günceller.

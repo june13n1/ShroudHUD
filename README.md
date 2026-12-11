@@ -41,6 +41,21 @@ Switch classes anytime from the sidebar — **HUD milestones, Boss rotations, `F
 
 ---
 
+## 📸 Real In-App Screenshots
+
+<div align="center">
+
+### Compact In-Game Corner HUD (Boss Mode + Live `Ctrl + C` Fractured Craft Alert)
+<img src="assets/screenshot_hud_boss.png" alt="ShroudHUD Live In-Game Boss Mode HUD" width="540" />
+
+| Live Speedrun Control Center & Act 1–6 Tracker | `Ctrl + C` Item Analyzer & One-Click Loot Filter |
+| :---: | :---: |
+| ![Main Window](assets/screenshot_main.png) | ![Item Analyzer & Loot Filter](assets/screenshot_analyzer.png) |
+
+</div>
+
+---
+
 ## ✨ Key Features
 
 - **⚡ Real-Time `Client.txt` Zone & Level Tracker:** Auto-detects Steam and Standalone `Client.txt` paths; updates your active zone instructions, compass direction tips, Act split times, and death log automatically.

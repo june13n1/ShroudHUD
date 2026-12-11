@@ -403,7 +403,10 @@ QProgressBar::chunk {
 }
 QScrollArea {
     border: none;
-    background-color: transparent;
+    background-color: #0c0e13;
+}
+QScrollArea > QWidget > QWidget {
+    background-color: #0c0e13;
 }
 QScrollBar:vertical {
     background: #0e1118;
@@ -585,7 +588,7 @@ class LiveHudOverlay(QWidget):
         super().__init__(None)
         self.setWindowFlags(Qt.WindowStaysOnTopHint | Qt.FramelessWindowHint | Qt.Tool)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
-        self.setFixedWidth(470)
+        self.setFixedWidth(515)
 
         self.click_through = False
         self._boss_active = False
@@ -676,7 +679,8 @@ class LiveHudOverlay(QWidget):
         # Row 5: AUTOMATIC BOSS ARENA CARD (hidden unless in a Boss zone!)
         self.boss_frame = QFrame()
         self.boss_frame.setStyleSheet(
-            "background-color:rgba(46, 15, 20, 235); border:1px solid #ef4444; border-radius:6px;"
+            "QFrame { background-color:rgba(46, 15, 20, 235); border:1px solid #ef4444; border-radius:6px; }"
+            "QLabel { border:none; background:transparent; }"
         )
         bf_lay = QVBoxLayout(self.boss_frame)
         bf_lay.setContentsMargins(8, 6, 8, 6)
@@ -1738,14 +1742,14 @@ class PoE2ShadowGuideWindow(QMainWindow):
         sbl.addWidget(self.class_combo)
 
         nav_items = [
-            ("⚡  Canlı Speedrun & Split", 0),
-            ("🔍  Eşya Analizi & Loot Filter", 1),
-            ("🏰  Conquerors & Sayaçlar", 2),
-            ("🏠  Genel Bakış & Kırılım", 3),
-            ("⚔️  Kombo, Gem & Uncut", 4),
-            ("🌟  Ascendancy & Pasifler", 5),
+            ("⚡  Canlı Speedrun && Split", 0),
+            ("🔍  Eşya Analizi && Loot Filter", 1),
+            ("🏰  Conquerors && Sayaçlar", 2),
+            ("🏠  Genel Bakış && Kırılım", 3),
+            ("⚔️  Kombo, Gem && Uncut", 4),
+            ("🌟  Ascendancy && Pasifler", 5),
             ("✅  Act 1–6 Kontrol Listesi", 6),
-            ("⚙️  Endgame & Sorun Giderme", 7),
+            ("⚙️  Endgame && Sorun Giderme", 7),
         ]
         for label, idx in nav_items:
             btn = QPushButton(label)
@@ -1950,7 +1954,7 @@ class PoE2ShadowGuideWindow(QMainWindow):
         lay.setContentsMargins(20, 16, 20, 22)
         lay.setSpacing(14)
 
-        lay.addWidget(make_label("🔍 Ctrl+C Eşya Analizörü & Tek Tıkla Shadow Loot Filter Kurucu", "SectionTitle"))
+        lay.addWidget(make_label("🔍 Ctrl+C Eşya Analizörü & Tek Tıkla PoE 2 Loot Filter Kurucu", "SectionTitle"))
 
         # Loot Filter Card
         card, cl = make_card("GoldCard")
@@ -2007,7 +2011,9 @@ class PoE2ShadowGuideWindow(QMainWindow):
             "<i>Oyun içinde herhangi bir eşyanın üstüne gelip <b>Ctrl + C</b> yap (veya <b>F6</b> bas) — sonuç burada ve HUD'da anında görünecek.</i>",
             "BodyText",
         )
+        self.item_result_lbl.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.MinimumExpanding)
         res_box, rbl = make_card("TipCard")
+        res_box.setMinimumHeight(130)
         rbl.addWidget(self.item_result_lbl)
         cl.addWidget(res_box)
 
