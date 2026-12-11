@@ -46,11 +46,11 @@ Switch classes anytime from the sidebar — **HUD milestones, Boss rotations, `F
 <div align="center">
 
 ### Compact In-Game Corner HUD (Boss Mode + Live `Ctrl + C` Fractured Craft Alert)
-<img src="assets/screenshot_hud_boss.png" alt="ShroudHUD Live In-Game Boss Mode HUD" width="540" />
+<img src="assets/screenshot_hud_boss_en.png" alt="ShroudHUD Live In-Game Boss Mode HUD (English)" width="540" />
 
 | Live Speedrun Control Center & Act 1–6 Tracker | `Ctrl + C` Item Analyzer & One-Click Loot Filter |
 | :---: | :---: |
-| ![Main Window](assets/screenshot_main.png) | ![Item Analyzer & Loot Filter](assets/screenshot_analyzer.png) |
+| ![Main Window](assets/screenshot_main_en.png) | ![Item Analyzer & Loot Filter](assets/screenshot_analyzer_en.png) |
 
 </div>
 
@@ -66,7 +66,7 @@ Switch classes anytime from the sidebar — **HUD milestones, Boss rotations, `F
 - **🎯 One-Click PoE 2 `.filter` Loot Filter Installer:** Installs custom Shadow Trapper `.filter` presets (*Leveling*, *Atlas*, *Strict Endgame*) directly into your real Windows `Documents\My Games\Path of Exile 2` folder (including OneDrive-redirected folders).
 - **📋 Dynamic Level-Aware Vendor Regex (`F9`):** Copies the optimal vendor `Ctrl + F` regex for your current level (*Act 1 Clamping Trap → Lv 16 Urn Trap → Act 3–4 CDR/Spirit → Lv 52+ Cluster Trap*).
 - **🏰 Conquerors of Wraeclast Panel:** 3 Commander mission countdown timers, 8-hour Faction swap cooldown tracker, and tactical troop counter matrix.
-- **👤 Multi-Profile, System Tray & Audio Chimes:** Separate saved checklists, splits, and timers per character stored cleanly in `%APPDATA%\ShroudHUD`.
+- **👤 Multi-Profile, Bilingual UI (`🌐 EN / TR`), System Tray & Audio Chimes:** Automatically opens in **English** on international Windows systems (or **Turkish** on `tr` locales) with a 1-click header toggle; all profiles and settings are saved cleanly in `%APPDATA%\ShroudHUD`.
 
 ---
 

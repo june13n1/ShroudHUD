@@ -56,6 +56,14 @@ from PyQt5.QtWidgets import (
 )
 
 from class_builds import get_build, list_all_builds, resolve_build_id
+from i18n import (
+    detect_default_language,
+    localize_boss,
+    localize_milestone,
+    localize_step,
+    localize_xp_delta,
+    t,
+)
 from item_analyzer import analyze_poe_item, looks_like_poe_item
 from loot_filter import get_poe2_filter_dir, install_class_filter
 from speedrun_data import (
@@ -732,18 +740,20 @@ class LiveHudOverlay(QWidget):
             "border-radius:4px; padding:3px 6px; font-size:10px; font-weight:700; }"
             "QPushButton:hover { border-color:#d4af37; color:#f5d87a; }"
         )
-        for text, sig in [
-            ("◀", self.request_prev_step),
-            ("▶ F10", self.request_next_step),
-            ("📋 F9 Regex", self.request_copy_regex),
-            ("⏱", self.request_toggle_timer),
-            ("🔒 F8 Kilit", self.request_toggle_clickthrough),
-            ("📖 F7 Rehber", self.request_full_window),
+        self.ctrl_btns = {}
+        for key, text, sig in [
+            ("prev", "◀", self.request_prev_step),
+            ("next", "▶ F10", self.request_next_step),
+            ("regex", "📋 F9 Regex", self.request_copy_regex),
+            ("timer", "⏱", self.request_toggle_timer),
+            ("lock", "🔒 F8 Kilit", self.request_toggle_clickthrough),
+            ("guide", "📖 F7 Rehber", self.request_full_window),
         ]:
             b = QPushButton(text)
             b.setStyleSheet(btn_style)
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(sig.emit)
+            self.ctrl_btns[key] = b
             ctrl.addWidget(b)
         sl.addLayout(ctrl)
 
@@ -801,16 +811,20 @@ class LiveHudOverlay(QWidget):
         show_quick_check: bool,
         live_status: str,
         build_mode: str = "shadow_infiltrator",
+        lang: str = "tr",
     ):
         build = get_build(build_mode)
-        self.badge_lbl.setText(f"⚡ {build['class_name'].upper()} • {step['act'].upper()} • LV {level}")
+        loc_step = localize_step(step, lang)
+        loc_boss = localize_boss(boss_card, lang)
+
+        self.badge_lbl.setText(f"⚡ {build['class_name'].upper()} • {loc_step['act'].upper()} • LV {level}")
         prio_map = {
-            "MUST": ("🔥 ZORUNLU", "#3a2710", "#fcd34d"),
-            "BOSS": ("💀 BOSS", "#3b151a", "#fca5a5"),
-            "TOWN": ("🏘️ PİT-STOP", "#12293b", "#7dd3fc"),
-            "RUN": ("🏃 DÜZ KOŞ", "#123023", "#6ee7b7"),
+            "MUST": (t(lang, "prio_MUST"), "#3a2710", "#fcd34d"),
+            "BOSS": (t(lang, "prio_BOSS"), "#3b151a", "#fca5a5"),
+            "TOWN": (t(lang, "prio_TOWN"), "#12293b", "#7dd3fc"),
+            "RUN": (t(lang, "prio_RUN"), "#123023", "#6ee7b7"),
         }
-        p_txt, p_bg, p_fg = prio_map.get(step["priority"], prio_map["RUN"])
+        p_txt, p_bg, p_fg = prio_map.get(loc_step["priority"], prio_map["RUN"])
         self.prio_lbl.setText(p_txt)
         self.prio_lbl.setStyleSheet(
             f"background-color:{p_bg}; color:{p_fg}; border-radius:4px; "
@@ -819,6 +833,9 @@ class LiveHudOverlay(QWidget):
 
         # XP Delta Pill
         xp_code, xp_short, _ = evaluate_xp_delta(level, area_level)
+        en_xp = localize_xp_delta(xp_code, level, area_level, lang)
+        if en_xp:
+            xp_short = en_xp[0]
         xp_colors = {
             "UNDER": ("#3f1518", "#fca5a5"),
             "OVER": ("#102f22", "#6ee7b7"),
@@ -832,29 +849,30 @@ class LiveHudOverlay(QWidget):
             "padding:2px 6px; font-size:10px; font-weight:700;"
         )
 
-        zone_line = f"📍 {step['zone']}"
-        if raw_zone and raw_zone.lower() not in step["zone"].lower():
+        zone_line = f"📍 {loc_step['zone']}"
+        if raw_zone and raw_zone.lower() not in loc_step["zone"].lower():
             zone_line += f" ({raw_zone})"
         self.zone_lbl.setText(zone_line)
+        self.quick_check_btn.setText(t(lang, "hud_claimed"))
         self.quick_check_btn.setVisible(show_quick_check)
 
-        direction = step.get("direction", "")
+        direction = loc_step.get("direction", "")
         self.dir_lbl.setVisible(bool(direction))
-        self.dir_lbl.setText(f"🧭 Yön/İpucu: {direction}")
+        self.dir_lbl.setText(t(lang, "hud_dir") + direction)
 
-        self.action_lbl.setText(step["action"])
-        self.skip_lbl.setText(f"⚡ Hız: {step['skip']}")
-        self.next_lbl.setText(f"➜ Sonraki: {step['next']}")
+        self.action_lbl.setText(loc_step["action"])
+        self.skip_lbl.setText(t(lang, "hud_skip") + loc_step["skip"])
+        self.next_lbl.setText(t(lang, "hud_next") + loc_step["next"])
 
         # Boss Arena Card
-        self._boss_active = boss_card is not None
-        if boss_card:
-            rot = boss_card["rotation"] if build["archetype"] == "trap" else build["boss_rot"]
-            self.boss_title_lbl.setText(f"💀 BOSS MODU: {boss_card['boss']}")
+        self._boss_active = loc_boss is not None
+        if loc_boss:
+            rot = loc_boss["rotation"] if build["archetype"] == "trap" else build["boss_rot"]
+            self.boss_title_lbl.setText(t(lang, "hud_boss_title") + loc_boss["boss"])
             self.boss_body_lbl.setText(
-                f"{boss_card['resist_charm']}\n"
-                f"⚠️ Kaçış: {boss_card['lethal']}\n"
-                f"⚔️ Kombo ({build['class_name']}): {rot}"
+                f"{loc_boss['resist_charm']}\n"
+                f"{t(lang, 'hud_boss_dodge')}{loc_boss['lethal']}\n"
+                f"{t(lang, 'hud_boss_combo', cls=build['class_name'])}{rot}"
             )
             self.boss_frame.setVisible(True)
         else:
@@ -862,8 +880,13 @@ class LiveHudOverlay(QWidget):
         self._apply_shell_style()
 
         next_lv, ms_msg = get_next_level_milestone(level, build_mode)
-        prefix = "🎯 ŞİMDİ: " if level == next_lv else f"🎯 (Lv {next_lv}): "
+        ms_msg = localize_milestone(next_lv, ms_msg, build_mode, lang)
+        prefix = t(lang, "hud_ms_now") if level == next_lv else t(lang, "hud_ms_next", lv=next_lv)
         self.milestone_lbl.setText(prefix + ms_msg)
+
+        self.ctrl_btns["regex"].setText(t(lang, "hud_btn_regex"))
+        self.ctrl_btns["lock"].setText(t(lang, "hud_btn_lock"))
+        self.ctrl_btns["guide"].setText(t(lang, "hud_btn_guide"))
         self.status_footer.setText(live_status)
         self.adjustSize()
 
@@ -1050,6 +1073,9 @@ class PoE2ShadowGuideWindow(QMainWindow):
         self.live_status_text = "🟡 Client.txt bekleniyor"
         self.sound_enabled = bool(self.settings.get("sound_enabled", True))
         self.auto_clipboard = bool(self.settings.get("auto_clipboard", True))
+        self.lang = self.settings.get("lang") or detect_default_language()
+        if self.lang not in ("en", "tr"):
+            self.lang = "en"
         self._last_analyzed_clip = ""
 
         # Timers
@@ -1094,6 +1120,7 @@ class PoE2ShadowGuideWindow(QMainWindow):
         self._build_ui()
         self._setup_tray()
         self._switch_page(0)
+        self._apply_language()
         self._load_active_profile_into_ui()
         self._init_client_txt()
 
@@ -1136,6 +1163,7 @@ class PoE2ShadowGuideWindow(QMainWindow):
     def _save_all(self):
         self.settings["sound_enabled"] = self.sound_enabled
         self.settings["auto_clipboard"] = self.auto_clipboard
+        self.settings["lang"] = self.lang
         self._save_json(SETTINGS_FILE, self.settings)
         self._save_json(PROFILES_FILE, self.profiles_store)
 
@@ -1407,7 +1435,12 @@ class PoE2ShadowGuideWindow(QMainWindow):
         self.analyze_item_text(text, from_hotkey=True)
 
     def analyze_item_text(self, text: str, from_hotkey: bool = False):
-        res = analyze_poe_item(text, self.prof.get("build_mode", "infiltrator"), self.prof.get("level", 1))
+        res = analyze_poe_item(
+            text,
+            self.prof.get("build_mode", "shadow_infiltrator"),
+            self.prof.get("level", 1),
+            lang=self.lang,
+        )
         if not res.is_poe_item:
             return
         # Update analyzer tab UI
@@ -1415,21 +1448,27 @@ class PoE2ShadowGuideWindow(QMainWindow):
             self.item_input_box.blockSignals(True)
             self.item_input_box.setPlainText(text)
             self.item_input_box.blockSignals(False)
-            pros_html = "<br>".join(res.pros) if res.pros else "<i>Belirgin yüksek sinerji modu tespit edilmedi.</i>"
+            en = self.lang == "en"
+            pros_lbl = "Pros:" if en else "Artılar:"
+            warn_lbl = "Warnings:" if en else "Uyarılar:"
+            craft_lbl = "Craft Tip:" if en else "Craft Önerisi:"
+            no_pro = "<i>No major synergy mod detected.</i>" if en else "<i>Belirgin yüksek sinerji modu tespit edilmedi.</i>"
+            sock_lbl = "Sockets" if en else "Soket"
+            pros_html = "<br>".join(res.pros) if res.pros else no_pro
             warn_html = (
-                "<br><span style='color:#fca5a5;'><b>Uyarılar:</b><br>" + "<br>".join(res.warnings) + "</span>"
+                f"<br><span style='color:#fca5a5;'><b>{warn_lbl}</b><br>" + "<br>".join(res.warnings) + "</span>"
                 if res.warnings
                 else ""
             )
             craft_html = (
-                f"<br><span style='color:#fde68a;'><b>Craft Önerisi:</b> {res.craft_hint}</span>"
+                f"<br><span style='color:#fde68a;'><b>{craft_lbl}</b> {res.craft_hint}</span>"
                 if res.craft_hint
                 else ""
             )
             self.item_result_lbl.setText(
                 f"<b>{res.verdict}</b><br>"
-                f"<span style='color:#9ca3af;'>{res.name} • {res.item_class} • {res.rarity} • iLvl {res.item_level} • Soket: {res.sockets}</span><br><br>"
-                f"<b>Artılar:</b><br>{pros_html}{warn_html}{craft_html}"
+                f"<span style='color:#9ca3af;'>{res.name} • {res.item_class} • {res.rarity} • iLvl {res.item_level} • {sock_lbl}: {res.sockets}</span><br><br>"
+                f"<b>{pros_lbl}</b><br>{pros_html}{warn_html}{craft_html}"
             )
         # Flash on Live HUD
         style_map = {"GREAT": "green", "GOOD": "green", "CRAFT": "gold", "WARN": "red", "BAD": "blue"}
@@ -1516,7 +1555,7 @@ class PoE2ShadowGuideWindow(QMainWindow):
         txt = f"⏱ {format_hms(self.prof['run_seconds'])}"
         self.hud.timer_lbl.setText(txt)
         if hasattr(self, "main_timer_lbl"):
-            state = "Çalışıyor" if self.timer_running else "Duraklatıldı"
+            state = t(self.lang, "p0_timer_run") if self.timer_running else t(self.lang, "p0_timer_pause")
             self.main_timer_lbl.setText(f"{txt}  ({state})")
 
     def _start_commander_timer(self, idx: int, minutes: int):
@@ -1578,15 +1617,16 @@ class PoE2ShadowGuideWindow(QMainWindow):
                 lines = [f"• <b>{k}:</b> {format_hms(v)}" for k, v in splits.items()]
                 self.splits_lbl.setText("<br>".join(lines))
             else:
-                self.splits_lbl.setText("<i>Act geçişlerinde bölüm süreleri otomatik kaydedilir.</i>")
+                self.splits_lbl.setText(t(self.lang, "p0_no_splits"))
 
         if hasattr(self, "deaths_lbl"):
             deaths = self.prof.get("deaths", [])
             if deaths:
+                tot_lbl = "Total Deaths" if self.lang == "en" else "Toplam Ölüm"
                 recent = [f"• [{d['time']}] <b>{d['zone']}</b> (Lv {d['level']})" for d in reversed(deaths[-6:])]
-                self.deaths_lbl.setText(f"<b>Toplam Ölüm: {len(deaths)}</b><br>" + "<br>".join(recent))
+                self.deaths_lbl.setText(f"<b>{tot_lbl}: {len(deaths)}</b><br>" + "<br>".join(recent))
             else:
-                self.deaths_lbl.setText("🟢 <b>0 Ölüm!</b> Temiz koşu devam ediyor.")
+                self.deaths_lbl.setText(t(self.lang, "p0_no_deaths"))
 
     def _refresh_speedrun_ui(self):
         step = SPEEDRUN_STEPS[self.prof["step_idx"]]
@@ -1597,7 +1637,7 @@ class PoE2ShadowGuideWindow(QMainWindow):
         ck = step.get("checklist_key")
         show_quick_check = bool(ck and not self.prof.get("checklist", {}).get(ck, False))
 
-        short_status = "🟢 Client.txt Canlı" if self.live_connected else "🟡 Client.txt Bekleniyor"
+        short_status = t(self.lang, "status_live") if self.live_connected else t(self.lang, "status_wait")
         bmode = resolve_build_id(self.prof.get("build_mode", "shadow_infiltrator"))
         self.hud.update_view(
             step,
@@ -1606,8 +1646,9 @@ class PoE2ShadowGuideWindow(QMainWindow):
             self.raw_zone_name,
             boss_card,
             show_quick_check,
-            f"{short_status} • F6 Eşya | F7 Rehber | F8 Kilit | F9 Regex | F10 İleri",
+            t(self.lang, "hud_footer", status=short_status),
             build_mode=bmode,
+            lang=self.lang,
         )
         self._update_timer_display()
 
@@ -1618,16 +1659,30 @@ class PoE2ShadowGuideWindow(QMainWindow):
             self.dyn_regex_box.setText(rx_str)
 
         if hasattr(self, "active_step_preview"):
-            _, xp_short, xp_tip = evaluate_xp_delta(lvl, self.area_level)
-            boss_line = f"<br><span style='color:#fca5a5;'>💀 Boss Modu Aktif: {boss_card['boss']} — {boss_card['resist_charm']}</span>" if boss_card else ""
+            loc_s = localize_step(step, self.lang)
+            loc_b = localize_boss(boss_card, self.lang)
+            xp_code, xp_short, xp_tip = evaluate_xp_delta(lvl, self.area_level)
+            en_xp = localize_xp_delta(xp_code, lvl, self.area_level, self.lang)
+            if en_xp:
+                xp_short, xp_tip = en_xp
+            boss_lbl = "Boss Mode Active" if self.lang == "en" else "Boss Modu Aktif"
+            do_lbl = "Action:" if self.lang == "en" else "Yapılacak:"
+            boss_line = f"<br><span style='color:#fca5a5;'>💀 {boss_lbl}: {loc_b['boss']} — {loc_b['resist_charm']}</span>" if loc_b else ""
             self.active_step_preview.setText(
-                f"<b>[{step['act']} • {xp_short}] 📍 {step['zone']}</b><br>"
-                f"<span style='color:#c4b5fd;'>🧭 Yön: {step.get('direction', '')}</span><br>"
-                f"<b>Yapılacak:</b> {step['action']}<br>"
-                f"<span style='color:#93c5fd;'>⚡ Hız İpucu: {step['skip']} ({xp_tip})</span><br>"
-                f"<span style='color:#e8c766;'>➜ Sonraki: {step['next']}</span>{boss_line}"
+                f"<b>[{loc_s['act']} • {xp_short}] 📍 {loc_s['zone']}</b><br>"
+                f"<span style='color:#c4b5fd;'>{t(self.lang, 'hud_dir')}{loc_s.get('direction', '')}</span><br>"
+                f"<b>{do_lbl}</b> {loc_s['action']}<br>"
+                f"<span style='color:#93c5fd;'>{t(self.lang, 'hud_skip')}{loc_s['skip']} ({xp_tip})</span><br>"
+                f"<span style='color:#e8c766;'>{t(self.lang, 'hud_next')}{loc_s['next']}</span>{boss_line}"
             )
+        prio_icon = {"MUST": "🔥", "BOSS": "💀", "TOWN": "🏘️", "RUN": "🏃"}
         for idx, btn in enumerate(self.route_buttons):
+            ls = localize_step(SPEEDRUN_STEPS[idx], self.lang)
+            ic = prio_icon.get(ls["priority"], "•")
+            txt = f"{idx + 1:02d}. [{ls['act']}] {ic} {ls['zone']} — {ls['action'][:96]}"
+            if len(ls["action"]) > 96:
+                txt += "..."
+            btn.setText(txt)
             btn.setProperty("current", "true" if idx == self.prof["step_idx"] else "false")
             btn.style().unpolish(btn)
             btn.style().polish(btn)
@@ -1665,20 +1720,27 @@ class PoE2ShadowGuideWindow(QMainWindow):
 
         tbox = QVBoxLayout()
         tbox.setSpacing(1)
-        tlbl = QLabel("⚔️ SHROUDHUD v4.0 — PATH OF EXILE 2 (1.0) ALL-CLASS COMPANION")
-        tlbl.setObjectName("AppTitle")
-        slbl = QLabel("Tüm 10 Sınıf Desteği • Client.txt Canlı Takip • Boss Modu • Ctrl+C Eşya Analizi • Loot Filter")
-        slbl.setObjectName("AppSubtitle")
-        tbox.addWidget(tlbl)
-        tbox.addWidget(slbl)
+        self.hdr_title_lbl = QLabel("⚔️ SHROUDHUD v4.1 — PATH OF EXILE 2 (1.0) ALL-CLASS COMPANION")
+        self.hdr_title_lbl.setObjectName("AppTitle")
+        self.hdr_sub_lbl = QLabel("Tüm 10 Sınıf Desteği • Client.txt Canlı Takip • Boss Modu • Ctrl+C Eşya Analizi • Loot Filter")
+        self.hdr_sub_lbl.setObjectName("AppSubtitle")
+        tbox.addWidget(self.hdr_title_lbl)
+        tbox.addWidget(self.hdr_sub_lbl)
         hl.addLayout(tbox)
         hl.addStretch(1)
 
-        hud_btn = QPushButton("🚀 Oyun İçi HUD (F7)")
-        hud_btn.setProperty("class", "PrimaryGoldBtn")
-        hud_btn.setCursor(Qt.PointingHandCursor)
-        hud_btn.clicked.connect(self.launch_hud_only)
-        hl.addWidget(hud_btn)
+        self.hdr_hud_btn = QPushButton("🚀 Oyun İçi HUD (F7)")
+        self.hdr_hud_btn.setProperty("class", "PrimaryGoldBtn")
+        self.hdr_hud_btn.setCursor(Qt.PointingHandCursor)
+        self.hdr_hud_btn.clicked.connect(self.launch_hud_only)
+        hl.addWidget(self.hdr_hud_btn)
+
+        self.lang_btn = QPushButton("🌐 TR")
+        self.lang_btn.setProperty("class", "ToolBtn")
+        self.lang_btn.setCursor(Qt.PointingHandCursor)
+        self.lang_btn.setToolTip("Switch UI Language / Arayüz Dilini Değiştir (EN / TR)")
+        self.lang_btn.clicked.connect(self._toggle_language)
+        hl.addWidget(self.lang_btn)
 
         self.sound_btn = QPushButton("🔔 Ses" if self.sound_enabled else "🔕 Sessiz")
         self.sound_btn.setProperty("class", "ToolBtn")
@@ -1764,24 +1826,24 @@ class PoE2ShadowGuideWindow(QMainWindow):
         prog_card, pl = make_card("GoldCard")
         pl.setContentsMargins(10, 8, 10, 8)
         pl.setSpacing(5)
-        pl.addWidget(make_label("<b>Act 1–6 İlerleme</b>", "CardTitle"))
+        self.side_prog_title_lbl = make_label("<b>Act 1–6 İlerleme</b>", "CardTitle")
+        pl.addWidget(self.side_prog_title_lbl)
         self.side_progress_bar = QProgressBar()
         pl.addWidget(self.side_progress_bar)
         self.side_progress_lbl = make_label("0 / 0 tamamlandı", "MutedText")
         pl.addWidget(self.side_progress_lbl)
         sbl.addWidget(prog_card)
 
-        sbl.addWidget(
-            make_label(
-                "<b>Kısayollar:</b><br>"
-                "• <b>F6</b> / Ctrl+C: Eşya Analizi<br>"
-                "• <b>F7</b>: Canlı HUD ↔ Rehber<br>"
-                "• <b>F8</b>: Click-Through Kilidi<br>"
-                "• <b>F9</b>: Dinamik Vendor Regex<br>"
-                "• <b>F10</b>: Sonraki Bölge Adımı",
-                "MutedText",
-            )
+        self.side_hotkeys_lbl = make_label(
+            "<b>Kısayollar:</b><br>"
+            "• <b>F6</b> / Ctrl+C: Eşya Analizi<br>"
+            "• <b>F7</b>: Canlı HUD ↔ Rehber<br>"
+            "• <b>F8</b>: Click-Through Kilidi<br>"
+            "• <b>F9</b>: Dinamik Vendor Regex<br>"
+            "• <b>F10</b>: Sonraki Bölge Adımı",
+            "MutedText",
         )
+        sbl.addWidget(self.side_hotkeys_lbl)
 
         bl.addWidget(sidebar)
 
@@ -1798,9 +1860,56 @@ class PoE2ShadowGuideWindow(QMainWindow):
         bl.addWidget(self.stack, 1)
         main_layout.addWidget(body, 1)
 
+    def _toggle_language(self):
+        self.lang = "en" if self.lang == "tr" else "tr"
+        self._save_all()
+        self._apply_language()
+        self._refresh_class_panels()
+        self._refresh_speedrun_ui()
+        self._refresh_splits_and_deaths()
+
+    def _apply_language(self):
+        lg = self.lang
+        self.setWindowTitle(t(lg, "win_title"))
+        self.hdr_title_lbl.setText(t(lg, "header_title"))
+        self.hdr_sub_lbl.setText(t(lg, "header_sub"))
+        self.hdr_hud_btn.setText(t(lg, "btn_hud"))
+        self.lang_btn.setText(t(lg, "btn_lang"))
+        self.sound_btn.setText(t(lg, "btn_sound_on") if self.sound_enabled else t(lg, "btn_sound_off"))
+        self.pin_btn.setText(t(lg, "btn_pin_on") if self.pin_btn.isChecked() else t(lg, "btn_pin_off"))
+        self.side_prog_title_lbl.setText(t(lg, "side_progress_title"))
+        self.side_hotkeys_lbl.setText(t(lg, "side_hotkeys"))
+        for btn, lbl in zip(self.nav_buttons, t(lg, "nav")):
+            btn.setText(lbl)
+        # Page 0 & Page 1 dynamic labels
+        if hasattr(self, "p0_title_lbl"):
+            self.p0_title_lbl.setText(t(lg, "p0_title"))
+            self.p0_card_title_lbl.setText(t(lg, "p0_card_title"))
+            self.p0_card_body_lbl.setText(t(lg, "p0_card_body"))
+            self.p0_launch_btn.setText(t(lg, "p0_launch_btn"))
+            self.p0_timer_btn.setText(t(lg, "p0_btn_timer"))
+            self.p0_reset_btn.setText(t(lg, "p0_btn_reset"))
+            self.p0_client_title_lbl.setText(t(lg, "p0_client_title"))
+            self.p0_browse_btn.setText(t(lg, "p0_btn_browse"))
+            self.p0_preview_title_lbl.setText(t(lg, "p0_preview_title"))
+            self.p0_splits_title_lbl.setText(t(lg, "p0_splits_title"))
+            self.p0_deaths_title_lbl.setText(t(lg, "p0_deaths_title"))
+            self.p0_route_title_lbl.setText(t(lg, "p0_route_title"))
+        if hasattr(self, "p1_title_lbl"):
+            self.p1_title_lbl.setText(t(lg, "p1_title"))
+            self.p1_f1_btn.setText(t(lg, "p1_btn_f1"))
+            self.p1_f2_btn.setText(t(lg, "p1_btn_f2"))
+            self.p1_f3_btn.setText(t(lg, "p1_btn_f3"))
+            self.p1_ana_title_lbl.setText(t(lg, "p1_ana_title"))
+            self.auto_clip_cb.setText(t(lg, "p1_auto_clip"))
+            self.p1_s1_btn.setText(t(lg, "p1_btn_s1"))
+            self.p1_s2_btn.setText(t(lg, "p1_btn_s2"))
+            self.p1_analyze_btn.setText(t(lg, "p1_btn_analyze"))
+        self._update_checklist_stats()
+
     def _toggle_sound(self, checked: bool):
         self.sound_enabled = checked
-        self.sound_btn.setText("🔔 Ses" if checked else "🔕 Sessiz")
+        self.sound_btn.setText(t(self.lang, "btn_sound_on") if checked else t(self.lang, "btn_sound_off"))
         self._save_all()
 
     def _toggle_always_on_top(self, checked: bool):
@@ -1808,7 +1917,7 @@ class PoE2ShadowGuideWindow(QMainWindow):
         self.setWindowFlag(Qt.WindowStaysOnTopHint, checked)
         self.show()
         self.setGeometry(geo)
-        self.pin_btn.setText("📌 Üstte Sabit" if checked else "📌 Üstte Tut")
+        self.pin_btn.setText(t(self.lang, "btn_pin_on") if checked else t(self.lang, "btn_pin_off"))
 
     def _switch_page(self, index: int):
         self.stack.setCurrentIndex(index)
@@ -1832,50 +1941,52 @@ class PoE2ShadowGuideWindow(QMainWindow):
         lay.setContentsMargins(20, 16, 20, 22)
         lay.setSpacing(12)
 
-        lay.addWidget(make_label("⚡ Canlı Oyun İçi Speedrun HUD, XP Takibi & Bölüm Süreleri", "SectionTitle"))
+        self.p0_title_lbl = make_label("⚡ Canlı Oyun İçi Speedrun HUD, XP Takibi & Bölüm Süreleri", "SectionTitle")
+        lay.addWidget(self.p0_title_lbl)
 
         card, cl = make_card("GoldCard")
-        cl.addWidget(make_label("🚀 Hızlı Başlatma (PoE 2 → Windowed Fullscreen modunda olmalı)", "CardTitle"))
-        cl.addWidget(
-            make_label(
-                "• <b>F7</b>: Sağ üst köşede canlı görev + XP + Boss Modu HUD'unu açar. <b>F8</b>: Tıklama Kilidi (faren direkt oyuna tıklar).<br>"
-                "• <b>F9</b>: Mevcut seviyene göre otomatik güncellenen <b>Dinamik Vendor Regex</b>'i kopyalar.<br>"
-                "• <b>Ctrl + C (veya F6)</b>: Oyunda eşya üstünde kopyaladığında 1 saniyede HUD'da eşya puanı & Crimson Iron uyarısı çıkar!"
-            )
+        self.p0_card_title_lbl = make_label("🚀 Hızlı Başlatma (PoE 2 → Windowed Fullscreen modunda olmalı)", "CardTitle")
+        cl.addWidget(self.p0_card_title_lbl)
+        self.p0_card_body_lbl = make_label(
+            "• <b>F7</b>: Sağ üst köşede canlı görev + XP + Boss Modu HUD'unu açar. <b>F8</b>: Tıklama Kilidi (faren direkt oyuna tıklar).<br>"
+            "• <b>F9</b>: Mevcut seviyene göre otomatik güncellenen <b>Dinamik Vendor Regex</b>'i kopyalar.<br>"
+            "• <b>Ctrl + C (veya F6)</b>: Oyunda eşya üstünde kopyaladığında 1 saniyede HUD'da eşya puanı & Crimson Iron uyarısı çıkar!"
         )
+        cl.addWidget(self.p0_card_body_lbl)
         brow = QHBoxLayout()
-        lbtn = QPushButton("🚀 OYUN İÇİ CANLI HUD'U BAŞLAT (F7)")
-        lbtn.setProperty("class", "PrimaryGoldBtn")
-        lbtn.clicked.connect(self.launch_hud_only)
-        brow.addWidget(lbtn)
+        self.p0_launch_btn = QPushButton("🚀 OYUN İÇİ CANLI HUD'U BAŞLAT (F7)")
+        self.p0_launch_btn.setProperty("class", "PrimaryGoldBtn")
+        self.p0_launch_btn.clicked.connect(self.launch_hud_only)
+        brow.addWidget(self.p0_launch_btn)
         self.main_timer_lbl = make_label("⏱ 00:00:00  (Duraklatıldı)", "CardTitle")
         brow.addSpacing(10)
         brow.addWidget(self.main_timer_lbl)
         brow.addStretch(1)
-        tb = QPushButton("▶/⏸ Kronometre")
-        tb.setProperty("class", "ToolBtn")
-        tb.clicked.connect(self.toggle_stopwatch)
-        brow.addWidget(tb)
-        rb = QPushButton("↺ Sıfırla")
-        rb.setProperty("class", "DangerBtn")
-        rb.clicked.connect(self.reset_stopwatch)
-        brow.addWidget(rb)
+        self.p0_timer_btn = QPushButton("▶/⏸ Kronometre")
+        self.p0_timer_btn.setProperty("class", "ToolBtn")
+        self.p0_timer_btn.clicked.connect(self.toggle_stopwatch)
+        brow.addWidget(self.p0_timer_btn)
+        self.p0_reset_btn = QPushButton("↺ Sıfırla")
+        self.p0_reset_btn.setProperty("class", "DangerBtn")
+        self.p0_reset_btn.clicked.connect(self.reset_stopwatch)
+        brow.addWidget(self.p0_reset_btn)
         cl.addLayout(brow)
         lay.addWidget(card)
 
         # Client.txt status
         card, cl = make_card("Card")
-        cl.addWidget(make_label("📂 Path of Exile 2 Client.txt Bağlantısı", "CardTitle"))
+        self.p0_client_title_lbl = make_label("📂 Path of Exile 2 Client.txt Bağlantısı", "CardTitle")
+        cl.addWidget(self.p0_client_title_lbl)
         self.live_status_lbl = make_label("🟡 Kontrol ediliyor...", "BodyText")
         cl.addWidget(self.live_status_lbl)
         prow = QHBoxLayout()
         self.client_path_edit = QLineEdit()
         self.client_path_edit.setReadOnly(True)
         prow.addWidget(self.client_path_edit, 1)
-        bb = QPushButton("📂 Seç")
-        bb.setProperty("class", "CopyBtn")
-        bb.clicked.connect(self._browse_client_txt)
-        prow.addWidget(bb)
+        self.p0_browse_btn = QPushButton("📂 Seç")
+        self.p0_browse_btn.setProperty("class", "CopyBtn")
+        self.p0_browse_btn.clicked.connect(self._browse_client_txt)
+        prow.addWidget(self.p0_browse_btn)
         cl.addLayout(prow)
         self.live_log_lbl = make_label("Son algılanan giriş: <i>Oyuna girdiğinde burada canlı görünecek</i>", "MutedText")
         cl.addWidget(self.live_log_lbl)
@@ -1883,7 +1994,8 @@ class PoE2ShadowGuideWindow(QMainWindow):
 
         # Active step preview + live simulator
         card, cl = make_card("TipCard")
-        cl.addWidget(make_label("📍 Aktif Speedrun Adımı & Canlı Test Simülatörü", "CardTitle"))
+        self.p0_preview_title_lbl = make_label("📍 Aktif Speedrun Adımı & Canlı Test Simülatörü", "CardTitle")
+        cl.addWidget(self.p0_preview_title_lbl)
         self.active_step_preview = make_label("", "BodyText")
         cl.addWidget(self.active_step_preview)
 
@@ -1913,13 +2025,15 @@ class PoE2ShadowGuideWindow(QMainWindow):
         # Side-by-side Act Splits + Death Log
         split_row = QHBoxLayout()
         c_sp, sl = make_card("Card")
-        sl.addWidget(make_label("🏁 Act Split Süreleri", "CardTitle"))
+        self.p0_splits_title_lbl = make_label("🏁 Act Split Süreleri", "CardTitle")
+        sl.addWidget(self.p0_splits_title_lbl)
         self.splits_lbl = make_label("", "BodyText")
         sl.addWidget(self.splits_lbl)
         split_row.addWidget(c_sp, 1)
 
         c_dl, dl = make_card("Card")
-        dl.addWidget(make_label("💀 Ölüm Günlüğü (Death Tracker)", "CardTitle"))
+        self.p0_deaths_title_lbl = make_label("💀 Ölüm Günlüğü (Death Tracker)", "CardTitle")
+        dl.addWidget(self.p0_deaths_title_lbl)
         self.deaths_lbl = make_label("", "BodyText")
         dl.addWidget(self.deaths_lbl)
         split_row.addWidget(c_dl, 1)
@@ -1927,7 +2041,8 @@ class PoE2ShadowGuideWindow(QMainWindow):
 
         # Full Clickable Act 1-6 Route
         card, cl = make_card("Card")
-        cl.addWidget(make_label("🗺️ Act 1 → Act 6 Tam Speedrun Rotası (Tıklayarak HUD'u O Bölgeye Al)", "CardTitle"))
+        self.p0_route_title_lbl = make_label("🗺️ Act 1 → Act 6 Tam Speedrun Rotası (Tıklayarak HUD'u O Bölgeye Al)", "CardTitle")
+        cl.addWidget(self.p0_route_title_lbl)
         prio_icon = {"MUST": "🔥", "BOSS": "💀", "TOWN": "🏘️", "RUN": "🏃"}
         for idx, step in enumerate(SPEEDRUN_STEPS):
             ic = prio_icon.get(step["priority"], "•")
@@ -1954,7 +2069,8 @@ class PoE2ShadowGuideWindow(QMainWindow):
         lay.setContentsMargins(20, 16, 20, 22)
         lay.setSpacing(14)
 
-        lay.addWidget(make_label("🔍 Ctrl+C Eşya Analizörü & Tek Tıkla PoE 2 Loot Filter Kurucu", "SectionTitle"))
+        self.p1_title_lbl = make_label("🔍 Ctrl+C Eşya Analizörü & Tek Tıkla PoE 2 Loot Filter Kurucu", "SectionTitle")
+        lay.addWidget(self.p1_title_lbl)
 
         # Loot Filter Card
         card, cl = make_card("GoldCard")
@@ -1967,15 +2083,19 @@ class PoE2ShadowGuideWindow(QMainWindow):
         )
         cl.addWidget(self.filter_desc_lbl)
         frow = QHBoxLayout()
-        for label, mode in [
-            ("⚡ 1. Act 1–6 Hızlı Koşu (Önerilen)", "leveling"),
-            ("🗺️ 2. Erken Atlas (Yarı Sıkı)", "atlas"),
-            ("🔥 3. Sıkı Endgame", "strict"),
-        ]:
-            fb = QPushButton(label)
-            fb.setProperty("class", "GreenBtn" if mode == "leveling" else "CopyBtn")
-            fb.setCursor(Qt.PointingHandCursor)
-            fb.clicked.connect(lambda checked=False, m=mode: self._install_filter(m))
+        self.p1_f1_btn = QPushButton("⚡ 1. Act 1–6 Hızlı Koşu (Önerilen)")
+        self.p1_f1_btn.setProperty("class", "GreenBtn")
+        self.p1_f1_btn.setCursor(Qt.PointingHandCursor)
+        self.p1_f1_btn.clicked.connect(lambda: self._install_filter("leveling"))
+        self.p1_f2_btn = QPushButton("🗺️ 2. Erken Atlas (Yarı Sıkı)")
+        self.p1_f2_btn.setProperty("class", "CopyBtn")
+        self.p1_f2_btn.setCursor(Qt.PointingHandCursor)
+        self.p1_f2_btn.clicked.connect(lambda: self._install_filter("atlas"))
+        self.p1_f3_btn = QPushButton("🔥 3. Sıkı Endgame")
+        self.p1_f3_btn.setProperty("class", "CopyBtn")
+        self.p1_f3_btn.setCursor(Qt.PointingHandCursor)
+        self.p1_f3_btn.clicked.connect(lambda: self._install_filter("strict"))
+        for fb in (self.p1_f1_btn, self.p1_f2_btn, self.p1_f3_btn):
             frow.addWidget(fb)
         cl.addLayout(frow)
         self.filter_status_lbl = make_label(
@@ -1987,7 +2107,8 @@ class PoE2ShadowGuideWindow(QMainWindow):
 
         # Ctrl+C Item Analyzer Card
         card, cl = make_card("Card")
-        cl.addWidget(make_label("🧪 Ctrl+C Anlık Eşya Analizörü (Tuzak Uyumsuzluk & Crimson Iron Tespiti)", "CardTitle"))
+        self.p1_ana_title_lbl = make_label("🧪 Ctrl+C Anlık Eşya Analizörü (Tuzak Uyumsuzluk & Crimson Iron Tespiti)", "CardTitle")
+        cl.addWidget(self.p1_ana_title_lbl)
 
         arow = QHBoxLayout()
         self.auto_clip_cb = QCheckBox("Oyun içinde Ctrl+C yapınca HUD'da OTOMATİK analiz et")
@@ -1996,15 +2117,15 @@ class PoE2ShadowGuideWindow(QMainWindow):
         arow.addWidget(self.auto_clip_cb)
         arow.addStretch(1)
 
-        sample_trap_btn = QPushButton("Örnek: Crimson Iron Adayı Tuzak")
-        sample_trap_btn.setProperty("class", "ToolBtn")
-        sample_trap_btn.clicked.connect(self._test_sample_good_trap)
-        arow.addWidget(sample_trap_btn)
+        self.p1_s1_btn = QPushButton("Örnek: Crimson Iron Adayı Tuzak")
+        self.p1_s1_btn.setProperty("class", "ToolBtn")
+        self.p1_s1_btn.clicked.connect(self._test_sample_good_trap)
+        arow.addWidget(self.p1_s1_btn)
 
-        sample_bad_btn = QPushButton("Örnek: Hatalı Spell Damage")
-        sample_bad_btn.setProperty("class", "ToolBtn")
-        sample_bad_btn.clicked.connect(self._test_sample_bad_item)
-        arow.addWidget(sample_bad_btn)
+        self.p1_s2_btn = QPushButton("Örnek: Hatalı Spell Damage")
+        self.p1_s2_btn.setProperty("class", "ToolBtn")
+        self.p1_s2_btn.clicked.connect(self._test_sample_bad_item)
+        arow.addWidget(self.p1_s2_btn)
         cl.addLayout(arow)
 
         self.item_result_lbl = make_label(
@@ -2018,14 +2139,14 @@ class PoE2ShadowGuideWindow(QMainWindow):
         cl.addWidget(res_box)
 
         self.item_input_box = QTextEdit()
-        self.item_input_box.setPlaceholderText("İstersen eşya metnini buraya elle yapıştırıp 'Analiz Et' butonuna basabilirsin...")
+        self.item_input_box.setPlaceholderText("Paste PoE 2 item text here / Eşya metnini buraya yapıştır...")
         self.item_input_box.setFixedHeight(140)
         cl.addWidget(self.item_input_box)
 
-        ab = QPushButton("🔍 Metni Analiz Et")
-        ab.setProperty("class", "CopyBtn")
-        ab.clicked.connect(lambda: self.analyze_item_text(self.item_input_box.toPlainText(), from_hotkey=False))
-        cl.addWidget(ab)
+        self.p1_analyze_btn = QPushButton("🔍 Metni Analiz Et")
+        self.p1_analyze_btn.setProperty("class", "CopyBtn")
+        self.p1_analyze_btn.clicked.connect(lambda: self.analyze_item_text(self.item_input_box.toPlainText(), from_hotkey=False))
+        cl.addWidget(self.p1_analyze_btn)
         lay.addWidget(card)
 
         lay.addStretch(1)
@@ -2054,14 +2175,12 @@ class PoE2ShadowGuideWindow(QMainWindow):
         b = get_build(bmode)
 
         if hasattr(self, "filter_card_title"):
-            self.filter_card_title.setText(
-                f"🎯 Tek Tıkla PoE 2 Loot Filter (.filter) — Aktif Sınıf: {b['short_label']}"
-            )
+            self.filter_card_title.setText(t(self.lang, "p1_filter_title", label=b["short_label"]))
             weapons = ", ".join(b["filter_classes"] + b["filter_basetypes"][:3])
             self.filter_desc_lbl.setText(
-                f"<b>Kurulum Klasörü:</b> <code>{get_poe2_filter_dir()}</code><br>"
-                f"<b>{b['class_name']} İçin Vurgulananlar:</b> {weapons} + <b>Uncut Gems, Runes/Soul Cores, Charms, Crimson Iron, Blood Vials, Waystones & Currency</b>."
+                t(self.lang, "p1_filter_desc", folder=get_poe2_filter_dir(), cls=b["class_name"], weapons=weapons)
             )
+            self.filter_status_lbl.setText(t(self.lang, "p1_filter_hint"))
 
         if hasattr(self, "active_class_overview_lbl"):
             ms_rows = [[f"<b>Lv {lv}</b>", msg] for lv, msg in b["milestones"]]
@@ -2425,7 +2544,7 @@ class PoE2ShadowGuideWindow(QMainWindow):
             bar.setMaximum(total)
             bar.setValue(done)
             bar.setFormat(f"{done} / {total}  (%{pct})")
-        self.side_progress_lbl.setText(f"{done} / {total} görev tamamlandı")
+        self.side_progress_lbl.setText(t(self.lang, "side_progress_done", done=done, total=total))
 
     def _reset_checklist(self):
         reply = QMessageBox.question(

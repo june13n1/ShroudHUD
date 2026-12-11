@@ -26,7 +26,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          python -m py_compile ShroudHUD.pyw class_builds.py speedrun_data.py item_analyzer.py loot_filter.py create_shortcut.py build_exe.py
+          python -m py_compile ShroudHUD.pyw i18n.py class_builds.py speedrun_data.py item_analyzer.py loot_filter.py create_shortcut.py build_exe.py
           python -m unittest discover -s tests -v
 
   build-release:

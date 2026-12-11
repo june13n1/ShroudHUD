@@ -2,6 +2,11 @@
 
 All notable changes to **ShroudHUD** are documented here.
 
+## [4.1.0] - 2026-12-12
+### Added
+- **Bilingual English / Turkish UI (`i18n.py` + `🌐 EN / TR` Toggle):** Automatically launches in **English** on international Windows systems and **Turkish** on Turkish locales, with instant 1-click switching across the Live Corner HUD, Boss Mode cards, XP Delta advisor, Act 1–6 speedrun route, and `Ctrl + C` Item Analyzer.
+- **English & Turkish Showcase Screenshots** in `README.md` and `README.tr.md`.
+
 ## [4.0.0] - 2026-12-12
 ### Added
 - **Full 10-Class Support (`class_builds.py`):** Instant switching across all 10 *Path of Exile 2 (1.0)* classes (**Shadow [Infiltrator & Assassin], Duelist, Ranger, Huntress, Monk, Mercenary, Warrior, Sorceress, Witch, Druid**) directly from the sidebar or profile creator.

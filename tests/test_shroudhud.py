@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import class_builds as cb
+import i18n
 import item_analyzer as ia
 import loot_filter as lf
 import speedrun_data as sd
@@ -82,6 +83,23 @@ class TestSpeedrunData(unittest.TestCase):
             self.assertTrue(fname.endswith(".filter"))
             self.assertIn("Show", content)
             self.assertNotIn("ItemClass", content)
+
+    def test_english_localization_hud_and_analyzer(self):
+        step, _ = sd.match_zone_to_step("Ogham Manor")
+        loc_step = i18n.localize_step(step, "en")
+        self.assertIn("Count Geonor", loc_step["action"])
+        boss = i18n.localize_boss(sd.match_boss_for_zone("Ogham Manor"), "en")
+        self.assertIn("COLD RESISTANCE", boss["resist_charm"])
+
+        sample = (
+            "Item Class: Traps\nRarity: Rare\nDoom Urn\nUrn Trap\n--------\n"
+            "Item Level: 78\nSockets: S S\n--------\n"
+            "Adds 28 to 49 Physical Damage\n24% increased Trap Damage\n"
+            "18% increased Cooldown Recovery Rate\n12% increased Light Radius\n"
+        )
+        res = ia.analyze_poe_item(sample, "shadow_infiltrator", 75, lang="en")
+        self.assertIn("FRACTURED CRAFT CANDIDATE", res.verdict)
+        self.assertIn("CRIMSON IRON CANDIDATE", res.craft_hint)
 
     def test_sorceress_and_ranger_item_analyzer_rules(self):
         wand = (
