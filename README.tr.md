@@ -3,7 +3,7 @@
 ![ShroudHUD — Path of Exile 2 Shadow Companion](assets/hero_banner.jpg)
 
 # ⚔️ ShroudHUD
-### *Path of Exile 2 (1.0 — Conquerors of Wraeclast)* İçin Canlı Oyun İçi Speedrun HUD & Shadow Rehberi
+### *Path of Exile 2 (1.0 — Conquerors of Wraeclast)* — Tüm 10 Sınıf İçin Canlı Oyun İçi Speedrun HUD & Rehber
 
 **Diller:** [English (README.md)](README.md) | **Türkçe**
 
@@ -11,7 +11,9 @@
 
 ---
 
-**ShroudHUD**, **Path of Exile 2 Versiyon 1.0 (*Conquerors of Wraeclast*)** sezonunda **Shadow (Infiltrator Trapper & Assassin Dagger)** ile **Act 1'den Act 6'ya ve Endgame Atlas'a** zaman kaybetmeden, tek bir kalıcı pasif puanını, +Spirit boss'unu, direnç ödülünü veya Trial'ı kaçırmadan ilerlemen için tasarlanmış canlı masaüstü & oyun içi HUD aracıdır.
+**ShroudHUD**, **Path of Exile 2 Versiyon 1.0 (*Conquerors of Wraeclast*)** sezonundaki **tüm 10 sınıf** (*Shadow, Duelist, Ranger, Huntress, Monk, Mercenary, Warrior, Sorceress, Witch, Druid*) için tasarlanmış canlı masaüstü & oyun içi speedrun HUD aracıdır.
+
+Sol menüden sınıfını değiştirdiğin saniye **`F9` Dinamik Vendor Regex**, **`Ctrl + C` Eşya Analizörü**, **Tek Tık `.filter` Loot Filter**, **Uncut Gem Rehberi**, **Boss Rotasyonu** ve **Seviye Kırılımları** seçtiğin sınıfa göre otomatik uyarlanır!
 
 ---
 

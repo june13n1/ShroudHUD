@@ -3,10 +3,10 @@
 ![ShroudHUD — Path of Exile 2 Shadow Companion](assets/hero_banner.jpg)
 
 # ⚔️ ShroudHUD
-### Live Speedrun HUD, Act 1–6 Tracker & Shadow Companion for *Path of Exile 2 (1.0 — Conquerors of Wraeclast)*
+### Live Speedrun HUD, Act 1–6 Tracker & All-10-Class Companion for *Path of Exile 2 (1.0 — Conquerors of Wraeclast)*
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat-square&logo=windows)](#installation)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](#installation)
+[![Classes](https://img.shields.io/badge/PoE%202%201.0-All%2010%20Classes-8a6d2b?style=flat-square)](#supported-classes-10--all-10-classes)
 [![License: MIT](https://img.shields.io/badge/License-MIT-d4af37?style=flat-square)](LICENSE)
 [![ToS Safe](https://img.shields.io/badge/GGG%20ToS-100%25%20Safe%20(Log%20Only)-22c55e?style=flat-square)](#tos-compliance--disclaimer)
 
@@ -16,9 +16,28 @@
 
 ---
 
-**ShroudHUD** is a lightweight, dark-fantasy desktop companion and live in-game corner HUD tailored for **Shadow (Infiltrator Trapper & Assassin Dagger)** in **Path of Exile 2 Version 1.0 (*Conquerors of Wraeclast*)**.
+**ShroudHUD** is a lightweight, dark-fantasy desktop companion and live in-game corner HUD built for **all 10 classes** in **Path of Exile 2 Version 1.0 (*Conquerors of Wraeclast*)** — with deep built-in guides, class-aware item analysis, dynamic vendor regex, and one-click `.filter` generation.
 
-It watches the official `Client.txt` log file in real time to guide you through **Acts 1–6** at maximum speed without missing a single permanent passive point, Spirit boss, resistance bonus, or Ascendancy trial — and carries straight into **Atlas Endgame** (`Izaro's Prototype`, `Cloak of Darkness`, 6 Charm slots, 3 Commanders, and *Crimson Iron* Fractured crafting).
+It watches the official `Client.txt` log file in real time to guide you through **Acts 1–6** at maximum speed without missing a single permanent passive point, Spirit boss, resistance bonus, or Ascendancy trial — and carries straight into **Atlas Endgame** (`Izaro's Prototype`, 6 Charm slots, 3 Commanders, and *Crimson Iron* Fractured crafting).
+
+---
+
+## 🎭 Supported Classes (1.0 — All 10 Classes)
+
+Switch classes anytime from the sidebar — **HUD milestones, Boss rotations, `F9` Dynamic Vendor Regex, `Ctrl + C` Item Analyzer, Uncut Gem tiers, and One-Click `.filter` Loot Filters** adapt instantly:
+
+| Class | Starter Archetype | Ascendancies (1.0) |
+| :--- | :--- | :--- |
+| **Shadow** | Infiltrator (Traps) & Assassin (Dagger/Poison) | Infiltrator, Assassin |
+| **Duelist** | Cyclone Whirlcutter / Sword Physical | Knight, Weapon Master |
+| **Ranger** | Lightning Arrow + Lightning Rod | Deadeye, Pathfinder |
+| **Huntress** | Lightning Spear / Frenzy | Amazon, Spirit Walker, Ritualist |
+| **Monk** | Ice Strike + Tempest Bell | Invoker, Martial Artist, Acolyte of Chayula |
+| **Mercenary** | Galvanic Shards / Shockburst Crossbow | Tactician, Witchhunter, Gemling Legionnaire |
+| **Warrior** | Rolling Slam / Boneshatter / Earthquake | Titan, Warbringer, Smith of Kitava |
+| **Sorceress** | Spark + Flame Wall / Comet | Stormweaver, Chronomancer, Disciple of Varashta |
+| **Witch** | Essence Drain + Contagion / Minions | Infernalist, Blood Mage, Lich |
+| **Druid** | Werewolf Shred / Nature & Storm | Shaman, Oracle |
 
 ---
 

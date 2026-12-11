@@ -55,8 +55,9 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from class_builds import get_build, list_all_builds, resolve_build_id
 from item_analyzer import analyze_poe_item, looks_like_poe_item
-from loot_filter import get_poe2_filter_dir, install_shadow_filter
+from loot_filter import get_poe2_filter_dir, install_class_filter
 from speedrun_data import (
     CONQUERORS_MATCHUPS,
     LEVEL_MILESTONES,
@@ -795,8 +796,10 @@ class LiveHudOverlay(QWidget):
         boss_card,
         show_quick_check: bool,
         live_status: str,
+        build_mode: str = "shadow_infiltrator",
     ):
-        self.badge_lbl.setText(f"⚡ {step['act'].upper()} • LV {level}")
+        build = get_build(build_mode)
+        self.badge_lbl.setText(f"⚡ {build['class_name'].upper()} • {step['act'].upper()} • LV {level}")
         prio_map = {
             "MUST": ("🔥 ZORUNLU", "#3a2710", "#fcd34d"),
             "BOSS": ("💀 BOSS", "#3b151a", "#fca5a5"),
@@ -842,18 +845,19 @@ class LiveHudOverlay(QWidget):
         # Boss Arena Card
         self._boss_active = boss_card is not None
         if boss_card:
+            rot = boss_card["rotation"] if build["archetype"] == "trap" else build["boss_rot"]
             self.boss_title_lbl.setText(f"💀 BOSS MODU: {boss_card['boss']}")
             self.boss_body_lbl.setText(
                 f"{boss_card['resist_charm']}\n"
                 f"⚠️ Kaçış: {boss_card['lethal']}\n"
-                f"⚔️ Kombo: {boss_card['rotation']}"
+                f"⚔️ Kombo ({build['class_name']}): {rot}"
             )
             self.boss_frame.setVisible(True)
         else:
             self.boss_frame.setVisible(False)
         self._apply_shell_style()
 
-        next_lv, ms_msg = get_next_level_milestone(level)
+        next_lv, ms_msg = get_next_level_milestone(level, build_mode)
         prefix = "🎯 ŞİMDİ: " if level == next_lv else f"🎯 (Lv {next_lv}): "
         self.milestone_lbl.setText(prefix + ms_msg)
         self.status_footer.setText(live_status)
@@ -995,10 +999,10 @@ def wrap_scroll(content_widget: QWidget) -> QScrollArea:
     return scroll
 
 
-def default_profile(name: str, build_mode: str = "infiltrator") -> dict:
+def default_profile(name: str, build_mode: str = "shadow_infiltrator") -> dict:
     return {
         "name": name,
-        "build_mode": build_mode,
+        "build_mode": resolve_build_id(build_mode),
         "level": 1,
         "step_idx": 0,
         "run_seconds": 0,
@@ -1021,7 +1025,7 @@ def default_profile(name: str, build_mode: str = "infiltrator") -> dict:
 class PoE2ShadowGuideWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("ShroudHUD — Path of Exile 2 (1.0) Shadow Speedrun Companion")
+        self.setWindowTitle("ShroudHUD v4.0 — Path of Exile 2 (1.0) All-Class Speedrun Companion")
         self.resize(1300, 860)
         self.setMinimumSize(980, 650)
 
@@ -1149,7 +1153,7 @@ class PoE2ShadowGuideWindow(QMainWindow):
         self.tray = QSystemTrayIcon(self)
         if not self.app_icon.isNull():
             self.tray.setIcon(self.app_icon)
-        self.tray.setToolTip("ShroudHUD — PoE 2 Shadow Companion (F6 Eşya • F7 HUD • F8 Kilit • F9 Regex)")
+        self.tray.setToolTip("ShroudHUD v4.0 — PoE 2 All-Class Companion (F6 Eşya • F7 HUD • F8 Kilit • F9 Regex)")
         menu = QMenu()
         a_hud = QAction("🚀 Canlı HUD ↔ Tam Rehber (F7)", self)
         a_hud.triggered.connect(self.toggle_hud_mode)
@@ -1222,21 +1226,44 @@ class PoE2ShadowGuideWindow(QMainWindow):
             self._save_all()
             self._load_active_profile_into_ui()
 
+    def _populate_class_combo(self):
+        if not hasattr(self, "class_combo"):
+            return
+        self.class_combo.blockSignals(True)
+        if self.class_combo.count() == 0:
+            for b in list_all_builds():
+                self.class_combo.addItem(b["short_label"], b["id"])
+        bid = resolve_build_id(self.prof.get("build_mode", "shadow_infiltrator"))
+        idx = self.class_combo.findData(bid)
+        if idx >= 0:
+            self.class_combo.setCurrentIndex(idx)
+        self.class_combo.blockSignals(False)
+
+    def _on_class_changed(self, combo_idx: int):
+        bid = self.class_combo.itemData(combo_idx)
+        if bid:
+            self.prof["build_mode"] = bid
+            self._save_all()
+            self._refresh_class_panels()
+            self._refresh_speedrun_ui()
+
     def _add_new_profile(self):
         name, ok = QInputDialog.getText(self, "Yeni Karakter Profili", "Karakter / Profil adı:")
         if not ok or not name.strip():
             return
-        mode_label, ok2 = QInputDialog.getItem(
+        builds = list_all_builds()
+        labels = [b["short_label"] for b in builds]
+        chosen_lbl, ok2 = QInputDialog.getItem(
             self,
-            "Build Tipi Seç",
-            "Bu profil hangi Shadow yolunu izleyecek?",
-            ["Infiltrator (Tuzak / Trapper)", "Assassin (Hançer / Zehir)"],
+            "Sınıf & Build Seç (10 Sınıf)",
+            "Bu karakter hangi PoE 2 (1.0) sınıfını oynayacak?",
+            labels,
             0,
             False,
         )
         if not ok2:
             return
-        bmode = "assassin" if "Assassin" in mode_label else "infiltrator"
+        bmode = next((b["id"] for b in builds if b["short_label"] == chosen_lbl), "shadow_infiltrator")
         pid = f"prof_{int(time.time())}"
         self.profiles_store["profiles"][pid] = default_profile(name.strip(), bmode)
         self.active_profile_id = pid
@@ -1246,12 +1273,15 @@ class PoE2ShadowGuideWindow(QMainWindow):
         self._load_active_profile_into_ui()
 
     def _load_active_profile_into_ui(self):
+        self.prof["build_mode"] = resolve_build_id(self.prof.get("build_mode", "shadow_infiltrator"))
+        self._populate_class_combo()
         chk = self.prof.get("checklist", {})
         for k, cb in self.checkbox_map.items():
             cb.blockSignals(True)
             cb.setChecked(bool(chk.get(k, False)))
             cb.blockSignals(False)
         self._update_checklist_stats()
+        self._refresh_class_panels()
         self._refresh_speedrun_ui()
         self._refresh_splits_and_deaths()
         self._tick_commanders()
@@ -1312,7 +1342,8 @@ class PoE2ShadowGuideWindow(QMainWindow):
             self.prof["level"] = new_level
             self._save_all()
             self._refresh_speedrun_ui()
-            for lv, msg in LEVEL_MILESTONES:
+            build = get_build(self.prof.get("build_mode", "shadow_infiltrator"))
+            for lv, msg in build["milestones"]:
                 if new_level == lv:
                     self.hud.show_toast(f"⚡ {msg}", 6500, "gold")
                     if self.sound_enabled:
@@ -1563,6 +1594,7 @@ class PoE2ShadowGuideWindow(QMainWindow):
         show_quick_check = bool(ck and not self.prof.get("checklist", {}).get(ck, False))
 
         short_status = "🟢 Client.txt Canlı" if self.live_connected else "🟡 Client.txt Bekleniyor"
+        bmode = resolve_build_id(self.prof.get("build_mode", "shadow_infiltrator"))
         self.hud.update_view(
             step,
             lvl,
@@ -1571,11 +1603,12 @@ class PoE2ShadowGuideWindow(QMainWindow):
             boss_card,
             show_quick_check,
             f"{short_status} • F6 Eşya | F7 Rehber | F8 Kilit | F9 Regex | F10 İleri",
+            build_mode=bmode,
         )
         self._update_timer_display()
 
         # Dynamic Regex update
-        rx_title, rx_str = get_dynamic_vendor_regex(lvl, self.prof.get("build_mode", "infiltrator"))
+        rx_title, rx_str = get_dynamic_vendor_regex(lvl, bmode)
         if hasattr(self, "dyn_regex_title_lbl"):
             self.dyn_regex_title_lbl.setText(f"<b>Aktif Dinamik Regex ({rx_title}):</b>")
             self.dyn_regex_box.setText(rx_str)
@@ -1628,9 +1661,9 @@ class PoE2ShadowGuideWindow(QMainWindow):
 
         tbox = QVBoxLayout()
         tbox.setSpacing(1)
-        tlbl = QLabel("⚔️ SHROUDHUD — PATH OF EXILE 2 (1.0) SHADOW COMPANION")
+        tlbl = QLabel("⚔️ SHROUDHUD v4.0 — PATH OF EXILE 2 (1.0) ALL-CLASS COMPANION")
         tlbl.setObjectName("AppTitle")
-        slbl = QLabel("Client.txt Canlı Takip • Boss Modu • Ctrl+C Eşya Analizi • Loot Filter • F6–F10 Kısayollar")
+        slbl = QLabel("Tüm 10 Sınıf Desteği • Client.txt Canlı Takip • Boss Modu • Ctrl+C Eşya Analizi • Loot Filter")
         slbl.setObjectName("AppSubtitle")
         tbox.addWidget(tlbl)
         tbox.addWidget(slbl)
@@ -1692,10 +1725,17 @@ class PoE2ShadowGuideWindow(QMainWindow):
         add_p_btn = QPushButton("+")
         add_p_btn.setProperty("class", "CopyBtn")
         add_p_btn.setFixedWidth(30)
-        add_p_btn.setToolTip("Yeni karakter/build profili ekle")
+        add_p_btn.setToolTip("Yeni karakter/sınıf profili ekle (10 Sınıf)")
         add_p_btn.clicked.connect(self._add_new_profile)
         prof_row.addWidget(add_p_btn)
         sbl.addLayout(prof_row)
+
+        # Active Class / Build Selector (All 10 Classes!)
+        self.class_combo = QComboBox()
+        self.class_combo.setToolTip("Aktif PoE 2 (1.0) sınıfını/build'ini değiştir — Regex, Eşya Analizi, Loot Filter ve HUD anında güncellenir!")
+        self.class_combo.currentIndexChanged.connect(self._on_class_changed)
+        self._populate_class_combo()
+        sbl.addWidget(self.class_combo)
 
         nav_items = [
             ("⚡  Canlı Speedrun & Split", 0),
@@ -1914,14 +1954,14 @@ class PoE2ShadowGuideWindow(QMainWindow):
 
         # Loot Filter Card
         card, cl = make_card("GoldCard")
-        cl.addWidget(make_label("🎯 Tek Tıkla Resmi PoE 2 Shadow Loot Filter (.filter) Kurulumu", "CardTitle"))
-        cl.addWidget(
-            make_label(
-                f"<b>Kurulum Klasörü:</b> <code>{get_poe2_filter_dir()}</code><br>"
-                "Yerdeki çöp eşyaları ayıklar; <b>Urn Trap / Clamping Trap / Cluster Trap</b>, <b>Hançerler</b>, <b>Uncut Gems</b>, <b>Runes / Soul Cores</b>, "
-                "<b>Charms</b>, <b>Crimson Iron / Blood Vials</b>, <b>Waystones</b> ve <b>Currency</b> düşüşlerini renk + ses + minimap ikonuyla parlatır!"
-            )
+        self.filter_card_title = make_label("🎯 Tek Tıkla Resmi PoE 2 Sınıf Bazlı Loot Filter (.filter) Kurulumu", "CardTitle")
+        cl.addWidget(self.filter_card_title)
+        self.filter_desc_lbl = make_label(
+            f"<b>Kurulum Klasörü:</b> <code>{get_poe2_filter_dir()}</code><br>"
+            "Seçili sınıfının silah tabanlarını, <b>Uncut Gems</b>, <b>Runes / Soul Cores</b>, <b>Charms</b>, <b>Crimson Iron / Blood Vials</b>, "
+            "<b>Waystones</b> ve <b>Currency</b> düşüşlerini renk + ses + minimap ikonuyla parlatır!"
         )
+        cl.addWidget(self.filter_desc_lbl)
         frow = QHBoxLayout()
         for label, mode in [
             ("⚡ 1. Act 1–6 Hızlı Koşu (Önerilen)", "leveling"),
@@ -1991,15 +2031,58 @@ class PoE2ShadowGuideWindow(QMainWindow):
 
     def _install_filter(self, strictness: str):
         try:
-            out = install_shadow_filter(strictness)
+            bmode = resolve_build_id(self.prof.get("build_mode", "shadow_infiltrator"))
+            out = install_class_filter(strictness, bmode)
             self.filter_status_lbl.setText(
-                f"🟢 <b>KURULDU:</b> <code>{out}</code><br>"
+                f"🟢 <b>KURULDU ({get_build(bmode)['class_name']}):</b> <code>{out}</code><br>"
                 "PoE 2 → Options → Game → Item Filter bölümünden seçip <b>Save</b> tuşuna bas!"
             )
             if self.sound_enabled:
                 play_chime_async("milestone")
         except Exception as exc:
             self.filter_status_lbl.setText(f"❌ Hata: {exc}")
+
+    def _refresh_class_panels(self):
+        """Seçili sınıfa göre Genel Bakış, Loot Filter, Uncut Gem ve Ascendancy kartlarını canlı günceller."""
+        bmode = resolve_build_id(self.prof.get("build_mode", "shadow_infiltrator"))
+        b = get_build(bmode)
+
+        if hasattr(self, "filter_card_title"):
+            self.filter_card_title.setText(
+                f"🎯 Tek Tıkla PoE 2 Loot Filter (.filter) — Aktif Sınıf: {b['short_label']}"
+            )
+            weapons = ", ".join(b["filter_classes"] + b["filter_basetypes"][:3])
+            self.filter_desc_lbl.setText(
+                f"<b>Kurulum Klasörü:</b> <code>{get_poe2_filter_dir()}</code><br>"
+                f"<b>{b['class_name']} İçin Vurgulananlar:</b> {weapons} + <b>Uncut Gems, Runes/Soul Cores, Charms, Crimson Iron, Blood Vials, Waystones & Currency</b>."
+            )
+
+        if hasattr(self, "active_class_overview_lbl"):
+            ms_rows = [[f"<b>Lv {lv}</b>", msg] for lv, msg in b["milestones"]]
+            self.active_class_overview_lbl.setText(
+                f"<b>Aktif Sınıf / Build:</b> {b['short_label']} ({b['attributes']})<br>"
+                f"<b>Ascendancy Seçenekleri:</b> {b['ascendancies']}<br>"
+                f"<b>Önerilen Yol:</b> {b['recommended_asc']}<br>"
+                f"<b>Savunma Katmanı:</b> {b['defense']}<br>"
+                f"<b>⚡ Erken Oyun Altın İpucu:</b> {b['early_tip']}<br><br>"
+                + make_table_html(["Kırılım Seviyesi", f"{b['class_name']} Yapılacak Hamle"], ms_rows)
+            )
+
+        if hasattr(self, "active_class_combat_lbl"):
+            ug_rows = [[t, desc] for t, desc in b["uncut_gems"]]
+            self.active_class_combat_lbl.setText(
+                f"<b>📌 Temizleme (Clear):</b> {b['clear_rot']}<br>"
+                f"<b>📌 Boss Eritme:</b> {b['boss_rot']}<br>"
+                f"<b>👻 Spirit Taşları:</b> {b['spirit_gems']}<br><br>"
+                + make_table_html(["Uncut Gem / Aşama", f"{b['short_label']} Önerilen Taşlar"], ug_rows)
+            )
+
+        if hasattr(self, "active_class_passive_lbl"):
+            self.active_class_passive_lbl.setText(
+                f"<b>Önerilen Ascendancy Sırası:</b> {b['recommended_asc']}<br>"
+                f"<b>Pasif Ağaç Öncelikleri:</b> {b['passive_good']}<br>"
+                f"<span style='color:#fca5a5;'><b>⚠️ Kritik Hata Uyarısı:</b> {b['passive_warn']}</span>"
+            )
 
     def _test_sample_good_trap(self):
         sample = (
@@ -2103,8 +2186,14 @@ class PoE2ShadowGuideWindow(QMainWindow):
         lay.setContentsMargins(20, 16, 20, 22)
         lay.setSpacing(14)
 
-        lay.addWidget(make_label("🏠 Genel Bakış & Kırılım Kartı (1.0 Tam Sürüm)", "SectionTitle"))
-        lay.addWidget(ClickableBanner(ASSETS_DIR / "hero_banner.jpg", "Path of Exile 2 (1.0) — Shadow", max_height=290))
+        lay.addWidget(make_label("🏠 Genel Bakış & Aktif Sınıf Kırılım Kartı (1.0 Tam Sürüm — 10 Sınıf)", "SectionTitle"))
+        lay.addWidget(ClickableBanner(ASSETS_DIR / "hero_banner.jpg", "ShroudHUD — Path of Exile 2 (1.0)", max_height=280))
+
+        card, cl = make_card("GoldCard")
+        cl.addWidget(make_label("⚡ Seçili Sınıf Başlangıç Rehberi & Kırılım Tablosu (Sol Menüden Sınıf Değiştirebilirsin!)", "CardTitle"))
+        self.active_class_overview_lbl = make_label("", "BodyText")
+        cl.addWidget(self.active_class_overview_lbl)
+        lay.addWidget(card)
 
         card, cl = make_card("TipCard")
         cl.addWidget(make_label("⚡ 1. Dakika Altın Başlangıç Taktikleri", "CardTitle"))
@@ -2175,7 +2264,14 @@ class PoE2ShadowGuideWindow(QMainWindow):
         cl.addLayout(drow)
         lay.addWidget(card)
 
-        # Uncut Gem Tier Table
+        # Dynamic Active-Class Combat & Uncut Gem Card
+        card, cl = make_card("TipCard")
+        cl.addWidget(make_label("⚔️ Aktif Sınıf Rotasyonu, Spirit & Uncut Gem Rehberi", "CardTitle"))
+        self.active_class_combat_lbl = make_label("", "BodyText")
+        cl.addWidget(self.active_class_combat_lbl)
+        lay.addWidget(card)
+
+        # Uncut Gem Tier Table (Shadow Reference)
         card, cl = make_card("Card")
         cl.addWidget(make_label("💎 Uncut Gem Düştüğünde Hangisini Kesmelisin? (Tier Rehberi)", "CardTitle"))
         cl.addWidget(
@@ -2211,7 +2307,13 @@ class PoE2ShadowGuideWindow(QMainWindow):
         lay.setContentsMargins(20, 16, 20, 22)
         lay.setSpacing(12)
 
-        lay.addWidget(make_label("🌟 Infiltrator Ascendancy Sırası & Pasif Ağaç", "SectionTitle"))
+        lay.addWidget(make_label("🌟 Ascendancy Sırası & Pasif Ağaç Rehberi (Tüm 10 Sınıf)", "SectionTitle"))
+
+        card, cl = make_card("GoldCard")
+        cl.addWidget(make_label("🧭 Aktif Sınıf Ascendancy & Pasif Öncelikleri", "CardTitle"))
+        self.active_class_passive_lbl = make_label("", "BodyText")
+        cl.addWidget(self.active_class_passive_lbl)
+        lay.addWidget(card)
         for title, desc in [
             ("1–2. Puan (Act 2 Trial of the Sekhemas, Lv ~22) → EXPERT PLANNING", "+%30 Cooldown Recovery Rate ve anlık olmayan skillere +1 ekstra Cooldown Kullanımı."),
             ("3–4. Puan (Act 3 Trial of Chaos) → STOLEN SIGHT", "Kör düşmanların kritik şansını %30 azaltır; yakında kör düşman varken dev Accuracy, Evasion & Crit çarpanı verir."),

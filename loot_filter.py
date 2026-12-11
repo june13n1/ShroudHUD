@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
 """
-Path of Exile 2 (1.0 - Conquerors of Wraeclast)
-Shadow Infiltrator Trapper — Resmi .filter Dosyası Üreticisi & Tek Tıkla Kurucusu
+ShroudHUD v4.0 — Path of Exile 2 (1.0 - Conquerors of Wraeclast)
+Tüm 10 Sınıf İçin Resmi .filter Dosyası Üreticisi & Tek Tıkla Kurucusu
 """
 
 import ctypes
 import ctypes.wintypes
 import os
 from pathlib import Path
+
+from class_builds import get_build
 
 
 def get_poe2_filter_dir() -> Path:
@@ -30,18 +32,82 @@ def get_poe2_filter_dir() -> Path:
     return docs / "My Games" / "Path of Exile 2"
 
 
-def generate_shadow_filter(strictness: str = "leveling") -> tuple:
+def _quote_list(items: list) -> str:
+    return " ".join(f'"{x}"' for x in items)
+
+
+def generate_class_filter(strictness: str = "leveling", build_mode: str = "shadow_infiltrator") -> tuple:
     """
-    strictness:
-      - 'leveling' : Act 1-6 Hızlı Koşu (Önerilen — Tuzaklar, Hançerler, Botlar, Evasion/ES, Currency)
-      - 'atlas'    : Erken Atlas / Yarı Sıkı (Normal/Magic çöpleri gizler, Rare + Tuzak + Currency parlatır)
-      - 'strict'   : Sıkı Endgame (Yüksek Currency, Waystones, Uncut Gems, Unique, Jewels, Yüksek Tuzaklar)
+    Seçili sınıf ve sıkılık (leveling / atlas / strict) için resmi PoE 2 .filter dosyası üretir.
     Dönüş: (dosya_adı, filtre_metni)
     """
+    build = get_build(build_mode)
+    cname = build["class_name"]
+    cls_str = _quote_list(build["filter_classes"])
+    base_str = _quote_list(build["filter_basetypes"])
+
+    # Sınıf bazlı özel silah/taban blokları
+    if build["archetype"] == "trap":
+        class_block = """
+# -----------------------------------------------------------------------------
+# 4. SHADOW INFILTRATOR ÖZEL: TUZAK TABANLARI & HANÇERLER
+# -----------------------------------------------------------------------------
+Show
+    BaseType "Urn Trap" "Cluster Trap"
+    SetFontSize 42
+    SetTextColor 255 235 120 255
+    SetBorderColor 255 200 50 255
+    SetBackgroundColor 45 32 8 245
+    PlayAlertSound 1 250
+    PlayEffect Yellow
+    MinimapIcon 1 Yellow Kite
+
+Show
+    BaseType "Clamping Trap" "Shrapnel Trap" "Trap"
+    Rarity >= Magic
+    SetFontSize 37
+    SetTextColor 255 220 130 255
+    SetBorderColor 210 165 55 255
+    SetBackgroundColor 28 22 10 235
+    PlayEffect Yellow Temp
+
+Show
+    Class "Daggers"
+    Rarity Rare
+    SetFontSize 36
+    SetTextColor 180 255 160 255
+    SetBorderColor 90 210 110 255
+    SetBackgroundColor 15 28 18 235
+"""
+    else:
+        class_block = f"""
+# -----------------------------------------------------------------------------
+# 4. {cname.upper()} ÖZEL SİLAH & TABAN VURGULARI ({build['short_label']})
+# -----------------------------------------------------------------------------
+Show
+    Class {cls_str}
+    Rarity Rare
+    SetFontSize 40
+    SetTextColor 255 235 120 255
+    SetBorderColor 255 200 50 255
+    SetBackgroundColor 45 32 8 245
+    PlayAlertSound 1 240
+    PlayEffect Yellow
+    MinimapIcon 1 Yellow Kite
+
+Show
+    BaseType {base_str}
+    Rarity >= Magic
+    SetFontSize 36
+    SetTextColor 255 220 130 255
+    SetBorderColor 200 160 55 255
+    SetBackgroundColor 26 20 10 235
+    PlayEffect Yellow Temp
+"""
+
     header = f"""#==============================================================================
 # Path of Exile 2 (1.0 - Conquerors of Wraeclast)
-# Shadow Infiltrator Trapper Speedrun Loot Filter — Mod: {strictness.upper()}
-# ShroudHUD — Path of Exile 2 (1.0) Shadow Companion tarafından oluşturuldu.
+# ShroudHUD v4.0 — {build['short_label']} Loot Filter | Mod: {strictness.upper()}
 #==============================================================================
 
 # -----------------------------------------------------------------------------
@@ -86,7 +152,7 @@ Show
     MinimapIcon 2 Yellow Circle
 
 # -----------------------------------------------------------------------------
-# 2. UNCUT SKILL / SUPPORT / SPIRIT GEMS, RUNES, SOUL CORES & CHARMS
+# 2. UNCUT GEMS, RUNES, SOUL CORES & CHARMS
 # -----------------------------------------------------------------------------
 Show
     BaseType "Uncut"
@@ -147,45 +213,16 @@ Show
     SetBackgroundColor 14 28 42 240
     PlayEffect Blue
     MinimapIcon 2 Blue Diamond
+{class_block}"""
 
-# -----------------------------------------------------------------------------
-# 4. SHADOW INFILTRATOR ÖZEL: TUZAK TABANLARI & HANÇERLER
-# -----------------------------------------------------------------------------
-Show
-    BaseType "Urn Trap" "Cluster Trap"
-    SetFontSize 42
-    SetTextColor 255 235 120 255
-    SetBorderColor 255 200 50 255
-    SetBackgroundColor 45 32 8 245
-    PlayAlertSound 1 250
-    PlayEffect Yellow
-    MinimapIcon 1 Yellow Kite
-
-Show
-    BaseType "Clamping Trap" "Shrapnel Trap" "Trap"
-    Rarity >= Magic
-    SetFontSize 37
-    SetTextColor 255 220 130 255
-    SetBorderColor 210 165 55 255
-    SetBackgroundColor 28 22 10 235
-    PlayEffect Yellow Temp
-
-Show
-    Class "Daggers"
-    Rarity Rare
-    SetFontSize 36
-    SetTextColor 180 255 160 255
-    SetBorderColor 90 210 110 255
-    SetBackgroundColor 15 28 18 235
-"""
-
+    tag_name = f"ShroudHUD_{cname}"
     if strictness == "leveling":
-        body = """
+        body = f"""
 # -----------------------------------------------------------------------------
-# 5. ACT 1–6 HIZLI KOŞU: BOTLAR, TAKILAR, FLASKLAR & RARE EŞYALAR
+# 5. ACT 1–6 HIZLI KOŞU: SINIF TABANLARI, BOTLAR, TAKILAR & RARE
 # -----------------------------------------------------------------------------
 Show
-    BaseType "Trap"
+    BaseType {base_str}
     SetFontSize 34
     SetTextColor 235 210 150 255
     SetBorderColor 160 130 60 255
@@ -218,7 +255,6 @@ Show
     SetTextColor 210 230 255 255
     SetBackgroundColor 16 20 28 210
 
-# Beyaz/Magic gereksiz ekipmanları küçük ve soluk göster (hız kesme!)
 Show
     Rarity Magic
     SetFontSize 25
@@ -231,12 +267,12 @@ Show
     SetTextColor 175 175 175 165
     SetBackgroundColor 10 10 12 135
 """
-        return ("PoE2_Shadow_1_Leveling.filter", header + body)
+        return (f"{tag_name}_1_Leveling.filter", header + body)
 
     if strictness == "atlas":
         body = """
 # -----------------------------------------------------------------------------
-# 5. ERKEN ATLAS (YARI SIKI): SADECE DEĞERLİ RARE, TAKI & BOTLAR
+# 5. ERKEN ATLAS (YARI SIKI): DEĞERLİ RARE, TAKI & BOTLAR
 # -----------------------------------------------------------------------------
 Show
     Class "Rings" "Amulets" "Belts" "Boots"
@@ -253,17 +289,15 @@ Show
     SetBorderColor 190 170 60 255
     SetBackgroundColor 24 22 14 230
 
-# Çöp Normal ve Magic ekipmanı gizle
 Hide
     Rarity <= Magic
     SetFontSize 18
 """
-        return ("PoE2_Shadow_2_Atlas.filter", header + body)
+        return (f"{tag_name}_2_Atlas.filter", header + body)
 
-    # strict
-    body = """
+    body = f"""
 # -----------------------------------------------------------------------------
-# 5. SIKI ENDGAME: SADECE YÜKSEK DEĞERLİ RARE TAKI / TUZAK / BOT
+# 5. SIKI ENDGAME: YÜKSEK DEĞERLİ RARE TAKI / SİLAH / BOT
 # -----------------------------------------------------------------------------
 Show
     Class "Rings" "Amulets" "Belts" "Boots"
@@ -274,7 +308,7 @@ Show
     SetBackgroundColor 28 22 10 235
 
 Show
-    BaseType "Trap"
+    Class {cls_str}
     Rarity Rare
     SetFontSize 38
     SetTextColor 255 235 120 255
@@ -285,13 +319,22 @@ Hide
     Rarity <= Rare
     SetFontSize 18
 """
-    return ("PoE2_Shadow_3_StrictEndgame.filter", header + body)
+    return (f"{tag_name}_3_StrictEndgame.filter", header + body)
 
 
-def install_shadow_filter(strictness: str = "leveling") -> Path:
+def install_class_filter(strictness: str = "leveling", build_mode: str = "shadow_infiltrator") -> Path:
     target_dir = get_poe2_filter_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
-    filename, content = generate_shadow_filter(strictness)
+    filename, content = generate_class_filter(strictness, build_mode)
     out_path = target_dir / filename
     out_path.write_text(content, encoding="utf-8")
     return out_path
+
+
+# Geriye dönük uyumluluk sarmalayıcıları
+def generate_shadow_filter(strictness: str = "leveling") -> tuple:
+    return generate_class_filter(strictness, "shadow_infiltrator")
+
+
+def install_shadow_filter(strictness: str = "leveling") -> Path:
+    return install_class_filter(strictness, "shadow_infiltrator")

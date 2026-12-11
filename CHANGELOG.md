@@ -2,6 +2,13 @@
 
 All notable changes to **ShroudHUD** are documented here.
 
+## [4.0.0] - 2026-12-12
+### Added
+- **Full 10-Class Support (`class_builds.py`):** Instant switching across all 10 *Path of Exile 2 (1.0)* classes (**Shadow [Infiltrator & Assassin], Duelist, Ranger, Huntress, Monk, Mercenary, Warrior, Sorceress, Witch, Druid**) directly from the sidebar or profile creator.
+- **Class-Aware `Ctrl + C` Item Analyzer:** Dynamically scores items for Traps, Daggers/Poison, Melee Physical/Elemental, Bows, Spears, Crossbows, Spellcasters, and Minions/DoT — catching build-specific stat traps (e.g., Attack Damage on Sorceress, Spell Damage on Trapper/Warrior/Ranger) while preserving Crimson Iron Fractured Craft detection for all classes.
+- **Class-Tailored One-Click `.filter` Loot Filter Generator:** Generates and installs class-specific `Leveling`, `Atlas`, and `Strict Endgame` filters highlighting each class's weapon bases (`Bows/Quivers`, `Crossbows`, `Spears`, `Quarterstaves`, `Swords`, `Maces`, `Wands/Staves/Sceptres/Foci`, `Traps/Daggers`).
+- **Class-Aware Dynamic `F9` Vendor Regex, Milestones, Boss Rotations & Uncut Gem Guides.**
+
 ## [3.0.0] - 2026-12-11
 ### Added
 - **Live `Client.txt` Tracker:** Real-time zone entry, area level, character level-up, and death tracking (100% GGG ToS-safe).

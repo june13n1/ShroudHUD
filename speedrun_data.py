@@ -8,50 +8,26 @@ XP Delta Hesaplayıcı, Uncut Gem Rehberi ve Client.txt Algılayıcı (v3.0)
 import re
 from pathlib import Path
 
+from class_builds import get_build
+
 VENDOR_REGEX_FULL = '"Urn Trap|Clamping Trap|movement|adds.*[edgl] damage"'
 VENDOR_REGEX_TRAPS = '"Urn Trap|Clamping Trap|Clay Trap|Shrapnel Trap"'
 
 # =============================================================================
-# DİNAMİK SEVİYE UYUMLU VENDOR REGEX
+# DİNAMİK SEVİYE & SINIF UYUMLU VENDOR REGEX (TÜM 10 SINIF)
 # =============================================================================
-def get_dynamic_vendor_regex(level: int, build_mode: str = "infiltrator") -> tuple:
-    """Karakter seviyesine ve build tipine göre en uygun Ctrl+F satıcı Regex'ini üretir."""
-    if build_mode == "assassin":
-        if level < 16:
-            return (
-                "Act 1–2 Assassin (Hançer + Hız + Düz Hasar)",
-                '"shank|knife|dagger|movement|adds.*[edgl] damage|attack speed"',
-            )
-        if level < 52:
-            return (
-                "Act 2–4 Assassin (Hançer + Direnç + Zehir/Kritik)",
-                '"dagger|movement|adds.*[edgl] damage|critical|resistance|evasion|energy shield"',
-            )
-        return (
-            "Act 5–Endgame Assassin (Hançer + Hız + Spirit + Direnç)",
-            '"dagger|movement|critical|spirit|all.*skills|resistance|maximum life"',
-        )
-
-    # Infiltrator Trapper (Ana Rota)
+def get_dynamic_vendor_regex(level: int, build_mode: str = "shadow_infiltrator") -> tuple:
+    """Karakter seviyesi ve seçili sınıfa göre en uygun Ctrl+F satıcı Regex'ini üretir."""
+    build = get_build(build_mode)
+    rx = build["vendor_regex"]
+    cname = build["class_name"]
     if level <= 14:
-        return (
-            f"Lv {level} — Act 1 Trapper (Clamping/Shrapnel + Hız + Flat Damage)",
-            '"Clamping Trap|Shrapnel Trap|Glass Shank|movement|adds.*[edgl] damage"',
-        )
+        return (f"Lv {level} — Act 1 {cname} (Erken Silah + Hız)", rx["early"])
     if level <= 28:
-        return (
-            f"Lv {level} — Lv 16+ Urn Trap & Direnç Avı",
-            '"Urn Trap|movement|adds.*[edgl] damage|cold resistance|lightning resistance"',
-        )
+        return (f"Lv {level} — Act 2 {cname} (Lv 16+ Yükseltme & Direnç)", rx["mid1"])
     if level <= 51:
-        return (
-            f"Lv {level} — Act 3–4 Orta Oyun (Urn/Cluster + CDR + Spirit + Direnç)",
-            '"Urn Trap|Cluster Trap|movement|cooldown|resistance|spirit|evasion|energy shield"',
-        )
-    return (
-        f"Lv {level} — Act 5–Endgame (Cluster Trap + CDR + Spirit + +Skills)",
-        '"Cluster Trap|movement|cooldown|spirit|all.*skills|trap|resistance|maximum life"',
-    )
+        return (f"Lv {level} — Act 3–4 {cname} (Orta Oyun & Savunma)", rx["mid2"])
+    return (f"Lv {level} — Act 5–Endgame {cname} (Üst Seviye +Skills / Direnç)", rx["endgame"])
 
 
 # =============================================================================
@@ -692,8 +668,9 @@ def match_boss_for_zone(zone_name: str):
     return None
 
 
-def get_next_level_milestone(current_level: int):
-    for lv, msg in LEVEL_MILESTONES:
+def get_next_level_milestone(current_level: int, build_mode: str = "shadow_infiltrator"):
+    build = get_build(build_mode)
+    for lv, msg in build["milestones"]:
         if current_level <= lv:
             return lv, msg
     return 90, "⚙️ Pinnacle Boss'lar, Kale Fetihleri ve Crimson Iron Fractured Craft!"

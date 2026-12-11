@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import class_builds as cb
 import item_analyzer as ia
 import loot_filter as lf
 import speedrun_data as sd
@@ -66,12 +67,45 @@ class TestSpeedrunData(unittest.TestCase):
         self.assertEqual(sd.evaluate_xp_delta(15, 14)[0], "IDEAL")
         self.assertEqual(sd.evaluate_xp_delta(5, 0)[0], "NONE")
 
+    def test_all_10_classes_registered_and_complete(self):
+        builds = cb.list_all_builds()
+        class_names = {b["class_name"] for b in builds}
+        expected_10 = {
+            "Shadow", "Duelist", "Ranger", "Huntress", "Monk",
+            "Mercenary", "Warrior", "Sorceress", "Witch", "Druid",
+        }
+        self.assertEqual(class_names, expected_10)
+        for b in builds:
+            rx_title, rx_str = sd.get_dynamic_vendor_regex(20, b["id"])
+            self.assertTrue(rx_title and rx_str)
+            fname, content = lf.generate_class_filter("leveling", b["id"])
+            self.assertTrue(fname.endswith(".filter"))
+            self.assertIn("Show", content)
+            self.assertNotIn("ItemClass", content)
+
+    def test_sorceress_and_ranger_item_analyzer_rules(self):
+        wand = (
+            "Item Class: Wands\nRarity: Rare\nStorm Spire\nBone Wand\n--------\n"
+            "Item Level: 45\n--------\n"
+            "+2 to Level of all Lightning Spell Skills\n"
+            "48% increased Spell Damage\n"
+            "16% increased Cast Speed\n"
+        )
+        r_sorc = ia.analyze_poe_item(wand, "sorceress", 45)
+        self.assertEqual(r_sorc.verdict_level, "GREAT")
+        self.assertEqual(len(r_sorc.warnings), 0)
+
+        r_rng = ia.analyze_poe_item(wand, "ranger", 45)
+        self.assertGreaterEqual(len(r_rng.warnings), 1)
+
     def test_dynamic_vendor_regex_progression(self):
-        self.assertIn("Clamping Trap", sd.get_dynamic_vendor_regex(7, "infiltrator")[1])
-        self.assertIn("Urn Trap", sd.get_dynamic_vendor_regex(16, "infiltrator")[1])
-        self.assertIn("cooldown", sd.get_dynamic_vendor_regex(38, "infiltrator")[1])
-        self.assertIn("Cluster Trap", sd.get_dynamic_vendor_regex(56, "infiltrator")[1])
-        self.assertIn("dagger", sd.get_dynamic_vendor_regex(20, "assassin")[1])
+        self.assertIn("Clamping Trap", sd.get_dynamic_vendor_regex(7, "shadow_infiltrator")[1])
+        self.assertIn("Urn Trap", sd.get_dynamic_vendor_regex(16, "shadow_infiltrator")[1])
+        self.assertIn("cooldown", sd.get_dynamic_vendor_regex(38, "shadow_infiltrator")[1])
+        self.assertIn("Cluster Trap", sd.get_dynamic_vendor_regex(56, "shadow_infiltrator")[1])
+        self.assertIn("dagger", sd.get_dynamic_vendor_regex(20, "shadow_assassin")[1])
+        self.assertIn("bow", sd.get_dynamic_vendor_regex(20, "ranger")[1])
+        self.assertIn("wand", sd.get_dynamic_vendor_regex(20, "sorceress")[1])
 
     def test_boss_cards_match(self):
         self.assertIn("Count Geonor", sd.match_boss_for_zone("Ogham Manor")["boss"])

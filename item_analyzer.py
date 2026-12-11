@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 """
-Path of Exile 2 (1.0) — %100 ToS-Güvenli Ctrl+C Pano Eşya Analizörü
-Oyun içinde bir eşyanın üstünde Ctrl+C yapıldığında panodaki metni analiz eder:
-- Infiltrator Trapper ve Assassin Dagger kurallarına göre puanlar
-- Sık yapılan hataları yakalar (örn. Spell Damage'in tuzağı etkilememesi!)
-- 3 İyi + 1 Ölü Modlu eşyalarda Crimson Iron (Fractured Craft) adayı uyarısı verir
+ShroudHUD v4.0 — Path of Exile 2 (1.0) Tüm 10 Sınıf İçin %100 ToS-Güvenli Ctrl+C Eşya Analizörü
+- Seçili sınıfın/build'in arketipine göre (Trap, Dagger/Poison, Melee, Bow, Spear, Crossbow, Spell, Minion/DoT) puanlar
+- Yanlış stat tuzaklarını anında yakalar (örn. Trapper/Warrior'da Spell Damage, Büyücüde Attack Damage!)
+- 3 İyi + 1 Ölü Modlu Rare eşyalarda Crimson Iron (Fractured Craft) adayı tespiti yapar
 """
 
 import re
 from dataclasses import dataclass, field
+
+from class_builds import get_build
 
 
 @dataclass
@@ -34,28 +35,28 @@ def looks_like_poe_item(text: str) -> bool:
     return ("Rarity:" in text and "--------" in text) or ("Item Class:" in text and "Rarity:" in text)
 
 
-def analyze_poe_item(text: str, build_mode: str = "infiltrator", char_level: int = 1) -> ItemAnalysis:
+def analyze_poe_item(text: str, build_mode: str = "shadow_infiltrator", char_level: int = 1) -> ItemAnalysis:
     res = ItemAnalysis()
     if not looks_like_poe_item(text):
         return res
 
+    build = get_build(build_mode)
+    arch = build["archetype"]
     res.is_poe_item = True
+
     lines = [ln.strip() for ln in text.replace("\r\n", "\n").split("\n")]
     blocks = [b.strip().split("\n") for b in text.replace("\r\n", "\n").split("--------") if b.strip()]
 
-    # Header parsing
     for ln in lines[:10]:
         if ln.startswith("Item Class:"):
             res.item_class = ln.split(":", 1)[1].strip()
         elif ln.startswith("Rarity:"):
             res.rarity = ln.split(":", 1)[1].strip()
 
-    # Name (lines right after Rarity:)
     header_block = blocks[0] if blocks else []
     name_lines = [l.strip() for l in header_block if not l.startswith("Item Class:") and not l.startswith("Rarity:")]
     res.name = " — ".join(name_lines[:2]) if name_lines else "Bilinmeyen Eşya"
 
-    # Item Level & Sockets
     for ln in lines:
         m_ilvl = re.match(r"Item Level:\s*(\d+)", ln, re.IGNORECASE)
         if m_ilvl:
@@ -64,7 +65,6 @@ def analyze_poe_item(text: str, build_mode: str = "infiltrator", char_level: int
         if m_sock:
             res.sockets = len(re.findall(r"[SRGBW]", m_sock.group(1)))
 
-    # Mod lines (heuristic: blocks after requirements/ilvl, excluding flavor/corrupted/note lines)
     skip_prefixes = (
         "Item Class:", "Rarity:", "Requirements:", "Level:", "Str:", "Dex:", "Int:",
         "Item Level:", "Sockets:", "Quality:", "Physical Damage:", "Elemental Damage:",
@@ -89,69 +89,72 @@ def analyze_poe_item(text: str, build_mode: str = "infiltrator", char_level: int
 
     cls_low = (res.item_class + " " + res.name).lower()
     is_trap = "trap" in cls_low
-    is_dagger = "dagger" in cls_low or "shank" in cls_low or "knife" in cls_low
-    is_boots = "boot" in cls_low or "greave" in cls_low or "sandal" in cls_low
-    is_armor = any(k in cls_low for k in ("body armour", "helmet", "glove", "shield", "buckler", "focus")) or is_boots
-    is_jewelry = any(k in cls_low for k in ("ring", "amulet", "belt"))
+    is_boots = "boot" in cls_low or "greave" in cls_low or "sandal" in cls_low or "shoe" in cls_low
     is_charm = "charm" in cls_low
+    is_caster = arch in ("spell", "minion_dot")
+    is_attack = arch in ("dagger_poison", "melee_phys", "melee_ele", "bow", "spear", "crossbow")
 
     good_mods = 0
     dead_mods = 0
     score = 0
     has_ms = False
-    ms_val = 0
 
     for mod in mod_lines:
         ml = mod.lower()
         nums = [int(n) for n in re.findall(r"\d+", mod)]
         max_num = max(nums) if nums else 0
 
-        # Movement Speed
+        # 1. Movement Speed (Universal King)
         if "increased movement speed" in ml:
             has_ms = True
-            ms_val = max_num
-            if ms_val >= 25:
+            if max_num >= 25:
                 score += 40
                 good_mods += 1
-                res.pros.append(f"🚀 %{ms_val} Movement Speed (S-Tier!)")
-            elif ms_val >= 15:
-                score += 25
+                res.pros.append(f"🚀 %{max_num} Movement Speed (S-Tier!)")
+            elif max_num >= 15:
+                score += 26
                 good_mods += 1
-                res.pros.append(f"🏃 %{ms_val} Movement Speed (Harika)")
+                res.pros.append(f"🏃 %{max_num} Movement Speed (Harika)")
             else:
-                score += 12
+                score += 14
                 good_mods += 1
-                res.pros.append(f"🏃 %{ms_val} Movement Speed")
+                res.pros.append(f"🏃 %{max_num} Movement Speed")
             continue
 
-        # Cooldown Recovery Rate (GOLD for Infiltrator!)
-        if "cooldown recovery" in ml:
-            score += 35 if build_mode == "infiltrator" else 18
-            good_mods += 1
-            res.pros.append(f"⚡ Cooldown Recovery Rate ({mod})")
-            continue
-
-        # +Level to Skills
-        if re.search(r"\+\d+ to level of all.*(trap|skill|cold|physical|projectile|melee|chaos)", ml):
-            if build_mode == "infiltrator" and "melee" in ml and "all skill" not in ml:
+        # 2. +Level to Skills (Class-Aware!)
+        if re.search(r"\+\d+ to level of all", ml):
+            if arch == "trap" and "melee" in ml and "all skill" not in ml:
                 dead_mods += 1
                 res.warnings.append("⚠️ +Melee Skill seviyesi tuzaklarını artırmaz!")
+            elif is_caster and ("melee" in ml or "projectile" in ml) and "spell" not in ml and "all skill" not in ml:
+                dead_mods += 1
+                res.warnings.append(f"⚠️ '{mod}' büyücü/minion build'ine uymaz!")
+            elif is_attack and "spell" in ml and "all skill" not in ml:
+                dead_mods += 1
+                res.warnings.append(f"⚠️ '{mod}' saldırı (attack) build'ini artırmaz!")
             else:
                 score += 42
                 good_mods += 1
                 res.pros.append(f"🌟 Beceri Seviyesi: {mod}")
             continue
 
-        # +Spirit
-        if "to spirit" in ml:
-            score += 32
+        # 3. Cooldown Recovery Rate
+        if "cooldown recovery" in ml:
+            score += 36 if arch == "trap" else 16
             good_mods += 1
-            res.pros.append(f"👻 +Spirit ({mod}) — Herald/Cloak için altın değerinde!")
+            res.pros.append(f"⚡ Cooldown Recovery Rate ({mod})")
             continue
 
-        # Trap specific mods
-        if "trap" in ml and ("damage" in ml or "speed" in ml or "trigger" in ml or "cooldown" in ml):
-            if build_mode == "infiltrator":
+        # 4. +Spirit
+        if "to spirit" in ml:
+            score += 38 if arch == "minion_dot" else 30
+            good_mods += 1
+            res.pros.append(f"👻 +Spirit ({mod}) — Rezervasyonlar için altın değerinde!")
+            continue
+
+        # 5. Trap mods
+        if "trap" in ml and any(k in ml for k in ("damage", "speed", "trigger", "cooldown")):
+            if arch == "trap":
                 score += 30
                 good_mods += 1
                 res.pros.append(f"💣 Tuzak Güçlendirmesi: {mod}")
@@ -159,40 +162,103 @@ def analyze_poe_item(text: str, build_mode: str = "infiltrator", char_level: int
                 dead_mods += 1
             continue
 
-        # Flat Added Damage
-        if "adds " in ml and " damage" in ml:
-            if "to spells" in ml and build_mode == "infiltrator":
+        # 6. Spell Damage / Cast Speed
+        if "increased spell damage" in ml or "increased cast speed" in ml or "elemental damage with spells" in ml:
+            if is_caster:
+                score += 30
+                good_mods += 1
+                res.pros.append(f"🔮 Büyü Gücü: {mod}")
+            elif arch == "trap":
                 dead_mods += 1
-                res.warnings.append("⚠️ 'Adds Damage to Spells' tuzak silahını etkilemez!")
+                res.warnings.append(f"⚠️ DİKKAT: '{mod}' tuzağını ETKİLEMEZ!")
+            else:
+                dead_mods += 1
+                res.warnings.append(f"⚠️ DİKKAT: '{mod}' {build['class_name']} saldırılarını ETKİLEMEZ!")
+            continue
+
+        # 7. Minion / Chaos DoT
+        if "minion" in ml:
+            if arch == "minion_dot":
+                score += 30
+                good_mods += 1
+                res.pros.append(f"💀 Minion Güçlendirmesi: {mod}")
+            else:
+                dead_mods += 1
+            continue
+
+        # 8. Melee Physical / Increased Physical / Attack Speed / Reload / Accuracy
+        if "increased melee" in ml or "melee physical damage" in ml:
+            if arch in ("melee_phys", "melee_ele", "dagger_poison", "spear"):
+                score += 28
+                good_mods += 1
+                res.pros.append(f"⚔️ Yakın Dövüş Hasarı: {mod}")
+            elif arch == "trap":
+                dead_mods += 1
+                res.warnings.append(f"⚠️ DİKKAT: '{mod}' tuzağını ETKİLEMEZ!")
+            else:
+                dead_mods += 1
+                res.warnings.append(f"⚠️ '{mod}' {build['class_name']} build'ine uymaz!")
+            continue
+
+        if "increased physical damage" in ml:
+            if is_attack or arch == "trap":
+                score += 30 if max_num >= 60 else 22
+                good_mods += 1
+                res.pros.append(f"⚔️ Fiziksel Hasar: {mod}")
+            else:
+                dead_mods += 1
+            continue
+
+        if "increased attack speed" in ml or "reload speed" in ml:
+            if is_attack:
+                score += 26
+                good_mods += 1
+                res.pros.append(f"⚡ Hız Modu: {mod}")
+            elif arch == "trap":
+                score += 8
+            else:
+                dead_mods += 1
+            continue
+
+        if "accuracy rating" in ml:
+            if arch == "spear":
+                score += 28
+                good_mods += 1
+                res.pros.append(f"🎯 Accuracy (Amazon Kritik!): {mod}")
+            elif is_attack:
+                score += 14
+                good_mods += 1
+                res.pros.append(f"🎯 Accuracy: {mod}")
+            else:
+                dead_mods += 1
+            continue
+
+        # 9. Flat Added Damage
+        if "adds " in ml and " damage" in ml:
+            if "to spells" in ml and not is_caster:
+                dead_mods += 1
+                res.warnings.append("⚠️ 'Adds Damage to Spells' saldırı/tuzak silahını etkilemez!")
+            elif "to attacks" in ml and is_caster:
+                dead_mods += 1
+                res.warnings.append("⚠️ 'Adds Damage to Attacks' büyülerini etkilemez!")
             else:
                 score += 26
                 good_mods += 1
                 res.pros.append(f"⚔️ Düz Hasar (Flat Damage): {mod}")
             continue
 
-        # Trap trap-mistake detector: Spell Damage / Melee Damage
-        if build_mode == "infiltrator" and ("increased spell damage" in ml or "melee physical damage" in ml or "increased melee damage" in ml):
-            dead_mods += 1
-            res.warnings.append(f"⚠️ DİKKAT: '{mod}' tuzağını ETKİLEMEZ!")
-            continue
-
-        # Poison / Crit / Darkness / Attack Speed (Assassin + Crit Infiltrator)
-        if any(k in ml for k in ("critical hit chance", "critical damage bonus", "poison", "darkness", "area of effect", "area damage")):
-            score += 18
+        # 10. Universal Offensive Synergies
+        if any(k in ml for k in (
+            "critical hit chance", "critical damage bonus", "poison", "bleed", "darkness",
+            "area of effect", "area damage", "projectile damage", "chaos damage",
+            "lightning damage", "cold damage", "fire damage", "elemental damage",
+        )):
+            score += 20
             good_mods += 1
             res.pros.append(f"🎯 Hasar Sinerjisi: {mod}")
             continue
 
-        if "increased attack speed" in ml:
-            if build_mode == "assassin":
-                score += 25
-                good_mods += 1
-                res.pros.append(f"⚡ Saldırı Hızı: {mod}")
-            else:
-                score += 8
-            continue
-
-        # Resistances
+        # 11. Resistances
         if "resistance" in ml:
             if "chaos resistance" in ml:
                 score += 22
@@ -203,55 +269,53 @@ def analyze_poe_item(text: str, build_mode: str = "infiltrator", char_level: int
                 good_mods += 1
                 res.pros.append(f"🛡️ Güçlü Direnç: {mod}")
             else:
-                score += 11
+                score += 12
                 good_mods += 1
                 res.pros.append(f"🛡️ Direnç: {mod}")
             continue
 
-        # Life / Evasion / Energy Shield
+        # 12. Life / Defenses / Mana
         if "to maximum life" in ml:
-            score += 24 if max_num >= 50 else 15
+            score += 24 if max_num >= 50 else 16
             good_mods += 1
             res.pros.append(f"❤️ Max Life: {mod}")
             continue
 
-        if "evasion" in ml or "energy shield" in ml:
+        if any(k in ml for k in ("evasion", "energy shield", "armour", "block chance")):
             score += 16
             good_mods += 1
-            res.pros.append(f"🛡️ Evasion / ES: {mod}")
+            res.pros.append(f"🛡️ Savunma: {mod}")
             continue
 
-        if "mana regeneration" in ml or "mana on kill" in ml or "flask mana" in ml:
-            score += 12
+        if any(k in ml for k in ("mana regeneration", "mana on kill", "maximum mana", "flask mana")):
+            score += 22 if is_caster else 12
             good_mods += 1
             res.pros.append(f"💧 Mana Desteği: {mod}")
             continue
 
-        # Dead / low-value mods for Shadow
-        if any(k in ml for k in ("light radius", "thorns", "reduced attribute", "stun recovery", "minion", "totem elemental")):
+        if any(k in ml for k in ("light radius", "thorns", "reduced attribute", "stun recovery")):
             dead_mods += 1
             continue
 
-        # Neutral unrecognized mod
         if len(mod) > 4:
             dead_mods += 1
 
-    # Slot specific checks
+    # Slot-specific rules
     if is_boots and not has_ms:
         res.warnings.append("❌ Botta Movement Speed YOK — hız koşusunda takma!")
         score = max(0, score - 25)
 
-    if is_trap and res.sockets >= 2:
-        score += 15
-        res.pros.append(f"💎 {res.sockets} Soketli Tuzak (Rune takmaya hazır!)")
-    elif is_trap and char_level >= 16 and res.sockets == 0 and score >= 35:
+    if res.sockets >= 2 and (is_trap or is_attack or is_caster):
+        score += 12
+        res.pros.append(f"💎 {res.sockets} Soketli (Rune / Soul Core takmaya hazır!)")
+    elif is_trap and arch == "trap" and char_level >= 16 and res.sockets == 0 and score >= 35:
         res.craft_hint = "Artificer's Orb ile 2 soket açıp Flat Physical/Cold Rune ekle!"
 
     if is_charm:
         res.pros.append("🧿 1.0'da 6 Charm slotu var — Anti-Freeze/Stun/Bleed veya Boss Direnci için sakla!")
         score = max(score, 40)
 
-    # Crimson Iron / Fractured Craft candidate detection!
+    # Crimson Iron / Fractured Craft candidate detection (ALL classes!)
     if res.rarity.lower() == "rare" and not has_fractured and good_mods >= 2 and dead_mods == 1:
         res.craft_hint = (
             "🔥 CRIMSON IRON ADAYI! Üzerinde iyi modlar + 1 ölü mod var → "
@@ -263,25 +327,23 @@ def analyze_poe_item(text: str, build_mode: str = "infiltrator", char_level: int
 
     if res.verdict_level != "CRAFT":
         if res.score >= 65:
-            res.verdict = f"🏆 MÜKEMMEL EŞYA (Puan: {res.score}/100)"
+            res.verdict = f"🏆 MÜKEMMEL EŞYA ({build['class_name']} • {res.score}/100)"
             res.verdict_level = "GREAT"
         elif res.score >= 38:
-            res.verdict = f"✅ KULLANILABİLİR YÜKSELTME (Puan: {res.score}/100)"
+            res.verdict = f"✅ KULLANILABİLİR YÜKSELTME ({build['class_name']} • {res.score}/100)"
             res.verdict_level = "GOOD"
         elif res.warnings:
-            res.verdict = f"⚠️ DİKKAT / UYUMSUZ MOD (Puan: {res.score}/100)"
+            res.verdict = f"⚠️ DİKKAT / UYUMSUZ MOD ({build['class_name']} • {res.score}/100)"
             res.verdict_level = "WARN"
         else:
-            res.verdict = f"🗑️ ZAYIF / SATILABİLİR (Puan: {res.score}/100)"
+            res.verdict = f"🗑️ ZAYIF / SATILABİLİR ({build['class_name']} • {res.score}/100)"
             res.verdict_level = "BAD"
     else:
-        res.verdict = f"🔥 FRACTURED CRAFT ADAYI! (Puan: {res.score}/100)"
+        res.verdict = f"🔥 FRACTURED CRAFT ADAYI! ({build['class_name']} • {res.score}/100)"
 
-    # Build concise HUD toast/card summary
     top_pro = res.pros[0] if res.pros else "Belirgin ana mod yok"
     top_warn = res.warnings[0] if res.warnings else ""
-    parts = [f"{res.verdict} — {res.name}"]
-    parts.append(top_pro)
+    parts = [f"{res.verdict} — {res.name}", top_pro]
     if top_warn:
         parts.append(top_warn)
     if res.craft_hint:
