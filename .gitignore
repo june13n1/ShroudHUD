@@ -1,0 +1,28 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# PyInstaller build outputs
+build/
+dist/
+*.spec
+
+# User runtime state (stored in %APPDATA%\ShroudHUD, never commit local copies)
+settings.json
+profiles.json
+checklist_progress.json
+*.log
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
